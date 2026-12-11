@@ -20,6 +20,12 @@ Dateien im Ordner des Skripts:
   inbox/*.cmd          Befehle von Claude -> werden gesendet -> inbox/done/
   claude_message.txt   Anweisung von Claude, erscheint in der Weboberflaeche
 
+Fahrmodus (Gas-Emulation, nur mit Platinen-Firmware "uartBus"):
+  In der Weboberflaeche "Fahrmodus" einschalten. Gas nur, solange der Knopf
+  "Gas (gedrueckt halten)" gehalten wird (Totmann). Protokoll RoboDurden
+  REMOTE_UARTBUS: '/' 0 slave int16-speed uint8-state crc16, 19200 Baud.
+  Antwort der Platine (0xABCD ...) mit Spannung, Strom, Drehzahl wird angezeigt.
+
 Tasten-Schreibweise (Weboberflaeche und inbox):
   normale Zeichen werden einzeln gesendet, dazu
   {ENTER} = Enter (CR)    {ESC} = Escape    {WAIT 500} = 500 ms warten
@@ -32,6 +38,7 @@ import json
 import os
 import re
 import select
+import struct
 import sys
 import termios
 import threading
@@ -87,6 +94,29 @@ def pretty_keys(text):
     text = text.replace("\r", "").replace("\n", "")
     text = re.sub(r"\{ENTER\}", "⏎", text, flags=re.IGNORECASE)
     return text
+
+
+def crc16_xmodem(data):
+    """CRC wie CalcCRC() der RoboDurden-Firmware (CRC-16/XMODEM)."""
+    crc = 0
+    for b in data:
+        crc ^= (b << 8)
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def uartbus_frame(slave, speed, wstate=32):
+    """SerialServer2Hover: '/' , iDataType 0, iSlave, int16 iSpeed, uint8 wState, uint16 crc (little endian)."""
+    body = struct.pack("<BBBhB", 0x2F, 0, slave & 0xFF, int(speed), wstate & 0xFF)
+    return body + struct.pack("<H", crc16_xmodem(body))
+
+
+REPLY_FMT = "<HBhHhi"          # cStart 0xABCD, iSlave, iSpeed, iVolt, iAmp, iOdom
+REPLY_LEN = struct.calcsize(REPLY_FMT) + 2
 
 
 # --------------------------------------------------------------------------
@@ -234,6 +264,20 @@ class Bridge:
         self.msg_ack_mtime = None
         self.started = time.time()
         self.logf = open(os.path.join(folder, "session.log"), "a", encoding="utf-8")
+        # Fahrmodus (Gas-Emulation ueber uartBus)
+        self.drive_mode = False
+        self.drive_armed = False
+        self.drive_target = 0
+        self.drive_out = 0
+        self.drive_max = 300
+        self.drive_slaves = [0]
+        self.drive_hb = 0.0
+        self.drive_rxbuf = b""
+        self.drive_tx = 0
+        self.drive_rx = 0
+        self.drive_crc_err = 0
+        self.telemetry = {}
+        self._tele_logged = 0.0
         self.link = SerialLink(port_arg, baud, self.on_data, self.add)
         self.add("#", "===== Bridge gestartet %s =====" % time.strftime("%Y-%m-%d %H:%M:%S"))
 
@@ -264,6 +308,9 @@ class Bridge:
     def on_data(self, data):
         self.rx_bytes += len(data)
         self.last_rx = time.time()
+        if self.drive_mode:
+            self._drive_rx(data)
+            return
         text = data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
         text = CTRL_RE.sub("", text)
         with self.lock:
@@ -285,8 +332,103 @@ class Bridge:
             if out is not None:
                 self._rx_line(out)
 
+    # ---- Fahrmodus ----
+    def _drive_rx(self, data):
+        buf = self.drive_rxbuf + data
+        while True:
+            i = buf.find(b"\xcd\xab")
+            if i < 0:
+                buf = buf[-1:]
+                break
+            if len(buf) - i < REPLY_LEN:
+                buf = buf[i:]
+                break
+            frame = buf[i:i + REPLY_LEN]
+            crc = struct.unpack("<H", frame[-2:])[0]
+            if crc == crc16_xmodem(frame[:-2]):
+                _, slave, spd, volt, amp, odom = struct.unpack(REPLY_FMT, frame[:-2])
+                self.drive_rx += 1
+                self.telemetry[str(slave)] = {"volt": volt / 100.0, "amp": amp / 100.0,
+                                              "speed": spd / 100.0, "odom": odom, "t": time.time()}
+                buf = buf[i + REPLY_LEN:]
+            else:
+                self.drive_crc_err += 1
+                buf = buf[i + 2:]
+        self.drive_rxbuf = buf[-64:]
+
+    def set_drive_mode(self, on):
+        on = bool(on)
+        if on == self.drive_mode:
+            return
+        self.drive_armed = False
+        self.drive_target = 0
+        self.drive_out = 0
+        self.drive_rxbuf = b""
+        self.telemetry = {}
+        self.drive_mode = on
+        self.add("#", "Fahrmodus %s" % ("EIN (uartBus, Gas nur mit gedruecktem Knopf)" if on else "AUS (Textmodus)"))
+
+    def drive_command(self, armed, target, vmax, slaves):
+        self.drive_hb = time.time()
+        try:
+            self.drive_max = max(0, min(1000, int(vmax)))
+        except (TypeError, ValueError):
+            pass
+        try:
+            t = int(target)
+        except (TypeError, ValueError):
+            t = 0
+        self.drive_target = max(-self.drive_max, min(self.drive_max, t))
+        if isinstance(slaves, list):
+            sl = [int(x) for x in slaves if str(x).isdigit() and 0 <= int(x) <= 15]
+            self.drive_slaves = sl or [0]
+        was = self.drive_armed
+        self.drive_armed = bool(armed) and self.drive_mode
+        if self.drive_armed and not was:
+            self.add(">", "[web] Gas AN, Ziel %d (max %d)" % (self.drive_target, self.drive_max))
+        elif was and not self.drive_armed:
+            self.add(">", "[web] Gas losgelassen -> 0")
+
+    def drive_loop(self):
+        step_up = 400 * 0.05          # max. 400 Einheiten pro Sekunde hoch
+        while True:
+            time.sleep(0.05)
+            if not self.drive_mode:
+                continue
+            if self.drive_armed and time.time() - self.drive_hb > 0.35:
+                self.drive_armed = False
+                self.add("!", "Totmann: keine Rueckmeldung der Webseite -> Gas 0")
+            if self.drive_armed:
+                tgt = self.drive_target
+                out = self.drive_out
+                if out != 0 and (tgt == 0 or (tgt > 0) != (out > 0)):
+                    out = 0                              # Richtungswechsel/Loslassen: erst auf 0
+                if abs(tgt) <= abs(out):
+                    out = tgt                            # weniger Gas: sofort
+                else:
+                    out += max(-step_up, min(step_up, tgt - out))   # mehr Gas: sanft
+                self.drive_out = out
+            else:
+                self.drive_out = 0
+            if self.link.fd is None:
+                continue
+            try:
+                for sl in self.drive_slaves:
+                    self.link.write(uartbus_frame(sl, int(self.drive_out)))
+                    self.drive_tx += 1
+            except (IOError, OSError):
+                pass
+            if time.time() - self._tele_logged > 1.0 and (self.drive_armed or self.drive_out):
+                self._tele_logged = time.time()
+                t = " | ".join("S%s %.1f V %.2f A v=%.2f" % (k, v["volt"], v["amp"], v["speed"])
+                               for k, v in sorted(self.telemetry.items()))
+                self.add("#", "Gas %d  %s" % (int(self.drive_out), t or "(keine Antwort der Platine)"))
+
     # ---- Senden ----
     def send(self, text, source):
+        if self.drive_mode:
+            self.add("!", "[%s] nicht gesendet, Fahrmodus ist an: %s" % (source, pretty_keys(text)))
+            return False, "Fahrmodus ist an"
         actions = parse_keys(text)
         if not actions:
             return False, "nichts zu senden"
@@ -381,6 +523,11 @@ class Bridge:
             "pending_commands": pending,
             "log_lines_total": self.base + len(self.lines),
             "claude_message": self.claude_message(),
+            "drive": {"mode": self.drive_mode, "armed": self.drive_armed, "out": int(self.drive_out),
+                      "max": self.drive_max, "slaves": self.drive_slaves, "tx": self.drive_tx,
+                      "rx": self.drive_rx, "crc_err": self.drive_crc_err,
+                      "telemetry": {k: dict(v, age=round(time.time() - v["t"], 1))
+                                    for k, v in self.telemetry.items()}},
         }
 
     def status_loop(self):
@@ -457,6 +604,18 @@ label{cursor:pointer;user-select:none}
   <div class="card" id="msg"><h2>Anweisung von Claude <span id="msgtime"></span></h2>
    <div class="txt" id="msgtxt"></div>
    <button class="big" onclick="ack()">Erledigt</button></div>
+  <div class="card" id="drivecard"><h2>Fahren (Gas-Emulation)</h2>
+   <div class="row"><label><input type="checkbox" id="drivemode"> Fahrmodus (Platine mit Firmware "uartBus")</label></div>
+   <div id="drivebox" style="display:none">
+    <div class="row">Gas: <b id="gasval" style="margin-left:6px">0</b> <span style="margin-left:auto;color:var(--mut)">gesendet: <b id="gasout">0</b></span></div>
+    <input type="range" id="gas" min="-300" max="300" step="10" value="0" style="width:100%">
+    <div class="row"><label>max <input type="text" id="gasmax" value="300" style="width:70px"></label>
+     <label style="margin-left:auto"><input type="checkbox" id="sl1"> Platine #1 auch</label></div>
+    <button class="big" id="hold" style="margin-top:8px;background:#2f7a45;border-color:#3f9a58;touch-action:none;user-select:none">Gas (gedr&uuml;ckt halten)</button>
+    <div class="row"><button onclick="document.getElementById('gas').value=0;upd()">Regler auf 0</button></div>
+    <div id="tele" style="margin-top:8px;font:12.5px ui-monospace,Menlo,monospace;white-space:pre"></div>
+   </div>
+  </div>
   <div class="card"><h2>Tasten an die Platine</h2>
    <div class="keys">
     <button class="big" onclick="send('{ENTER}')">Enter &#9166;</button>
@@ -514,9 +673,39 @@ function show(s){
   document.getElementById('msgtime').textContent='('+cm.time+(cm.acked?', erledigt':'')+')';}
  else m.classList.remove('show');}
 async function poll(){if(busy)return;busy=true;
- try{const r=await api('/api/state?from='+next);addLines(r.lines);next=r.next;show(r.status);}
+ try{const r=await api('/api/state?from='+next);addLines(r.lines);next=r.next;show(r.status);showDrive(r.status.drive);}
  catch(e){const c=document.getElementById('conn');c.textContent='Bridge-Skript läuft nicht';c.className='pill bad';}
  busy=false;}
+
+let holding=false, hbTimer=null;
+const gasEl=document.getElementById('gas');
+function gasMax(){let m=parseInt(document.getElementById('gasmax').value)||300;m=Math.max(10,Math.min(1000,m));
+ gasEl.min=-m;gasEl.max=m;return m;}
+function slaves(){return document.getElementById('sl1').checked?[0,1]:[0];}
+function upd(){document.getElementById('gasval').textContent=gasEl.value;if(holding)beat();}
+function beat(){api('/api/drive',{armed:holding,target:parseInt(gasEl.value),max:gasMax(),slaves:slaves()});}
+gasEl.addEventListener('input',upd);
+document.getElementById('gasmax').addEventListener('change',()=>{gasMax();upd();});
+function startHold(e){e.preventDefault();if(!document.getElementById('drivemode').checked)return;holding=true;
+ document.getElementById('hold').textContent='GAS AKTIV - loslassen = Stopp';beat();
+ if(!hbTimer)hbTimer=setInterval(()=>{if(holding)beat();},100);}
+function stopHold(){if(!holding)return;holding=false;document.getElementById('hold').innerHTML='Gas (gedr&uuml;ckt halten)';beat();}
+const hb=document.getElementById('hold');
+hb.addEventListener('pointerdown',startHold);
+['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>hb.addEventListener(ev,stopHold));
+window.addEventListener('blur',stopHold);document.addEventListener('visibilitychange',stopHold);
+document.getElementById('drivemode').addEventListener('change',e=>{
+ if(e.target.checked&&!confirm('Fahrmodus: Der Motor kann sich drehen. Rad frei, Haende weg, Hand am Netzteil?')){e.target.checked=false;return;}
+ stopHold();api('/api/drivemode',{on:e.target.checked});});
+function showDrive(d){if(!d)return;const dm=document.getElementById('drivemode');
+ if(document.activeElement!==dm)dm.checked=d.mode;
+ document.getElementById('drivebox').style.display=d.mode?'':'none';
+ document.getElementById('gasout').textContent=d.out;
+ let t='Frames gesendet '+d.tx+', empfangen '+d.rx+', CRC-Fehler '+d.crc_err+'\n';
+ const ks=Object.keys(d.telemetry);
+ if(!ks.length)t+='(noch keine Antwort der Platine)';
+ for(const k of ks){const v=d.telemetry[k];t+='Platine #'+k+': '+v.volt.toFixed(1)+' V  '+v.amp.toFixed(2)+' A  v='+v.speed.toFixed(2)+'  Odo '+v.odom+(v.age>1?'  (alt: '+v.age+' s)':'')+'\n';}
+ document.getElementById('tele').textContent=t;}
 setInterval(poll,500);poll();
 function send(k){api('/api/send',{keys:k});}
 function risky(k,q){if(confirm(q))send(k);}
@@ -588,6 +777,13 @@ def make_handler(bridge):
             if p == "/api/ack":
                 bridge.ack_message()
                 return self._json({"ok": True})
+            if p == "/api/drivemode":
+                bridge.set_drive_mode(data.get("on"))
+                return self._json({"ok": True})
+            if p == "/api/drive":
+                bridge.drive_command(data.get("armed"), data.get("target", 0),
+                                     data.get("max", 300), data.get("slaves"))
+                return self._json({"ok": True})
             if p == "/api/claude":
                 bridge.claude_enabled = bool(data.get("enabled"))
                 bridge.add("#", "Claude darf senden: %s" % ("JA" if bridge.claude_enabled else "NEIN (pausiert)"))
@@ -608,7 +804,8 @@ def main():
     a = ap.parse_args()
 
     bridge = Bridge(a.dir, a.port, a.baud, a.char_delay / 1000.0)
-    for target in (bridge.link.run, bridge.flush_loop, bridge.inbox_loop, bridge.status_loop):
+    for target in (bridge.link.run, bridge.flush_loop, bridge.inbox_loop, bridge.status_loop,
+                   bridge.drive_loop):
         threading.Thread(target=target, daemon=True).start()
 
     try:
