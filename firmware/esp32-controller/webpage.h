@@ -1,111 +1,243 @@
 // webpage.h - Handy-Seite des ESP32-Controllers (wird unter http://192.168.4.1 ausgeliefert)
+// Dieselbe Datei nutzt der Simulator in tools/esp32-sim.
 #pragma once
 #include <Arduino.h>
 
 static const char WEBPAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
 <title>Bobbycar</title>
 <style>
-:root{--bg:#121519;--card:#1c2026;--line:#2d333c;--fg:#e8ebef;--mut:#8d95a3;--ok:#5fd38a;--warn:#ffcf5c;--bad:#ff7b7b;--acc:#4ea1ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:12px;max-width:560px;margin:auto}
-h1{font-size:20px;margin:4px 0 12px}h2{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-.big{font-size:40px;font-weight:700;line-height:1}.unit{font-size:16px;color:var(--mut);font-weight:400}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.k{color:var(--mut);font-size:13px}.v{font-size:20px;font-weight:600}
-.bar{height:14px;background:#0d0f12;border-radius:7px;overflow:hidden;margin-top:6px}.bar>div{height:100%;background:var(--acc);width:0}
-.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:#2a3039;font-size:13px;font-weight:600}
-label{display:block;margin:10px 0 4px;color:var(--mut);font-size:14px}
-.row{display:flex;gap:10px;align-items:center}.row input[type=range]{flex:1}
-input[type=range]{width:100%}input[type=number],input[type=text],input[type=password]{width:100%;background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
-.val{min-width:64px;text-align:right;font-weight:600}
-button{width:100%;padding:13px;margin-top:10px;border-radius:10px;border:1px solid #3a414d;background:#2b313b;color:var(--fg);font:inherit;font-weight:600}
-button.p{background:#2f5d8a;border-color:#3f74a8}button.w{background:#6b4a14;border-color:#8a6420}
-.msg{margin-top:8px;font-size:14px;color:var(--warn);min-height:1em}.chk{display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--fg)}
-.chk input{width:22px;height:22px}
+:root{--bg:#0e1116;--card:#171b22;--card2:#1d222b;--line:#272d38;--fg:#eef1f5;--mut:#8a93a3;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--acc:#38bdf8;--rev:#f59e0b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 84px);max-width:560px;margin:auto}
+header{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
+header h1{font-size:22px;margin:0;letter-spacing:-.02em;flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.pill{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:.04em;background:#232934;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:0 0 12px;font-weight:700}
+.tab{display:none}.tab.on{display:block}
+/* Tacho */
+.gauge{position:relative;width:100%;max-width:340px;margin:0 auto}
+.gauge svg{width:100%;display:block}
+.gauge .num{position:absolute;left:0;right:0;top:46%;text-align:center}
+.gauge .num b{display:block;font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.gauge .num span{color:var(--mut);font-size:13px}
+.chips{display:flex;justify-content:center;gap:8px;margin-top:6px}
+.chip{min-width:46px;text-align:center;padding:7px 10px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--mut);font-weight:700}
+.chip.on{background:#123044;border-color:var(--acc);color:var(--acc)}
+.chip.rev.on{background:#3a2a0b;border-color:var(--rev);color:var(--rev)}
+/* Sollwert */
+.out{position:relative;height:12px;background:#0b0d11;border-radius:6px;margin-top:14px;overflow:hidden}
+.out i{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--acc);border-radius:6px}
+.out:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#3a4250}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.mini .k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.mini .v{font-size:26px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.mini .s{color:var(--mut);font-size:13px;margin-top:2px}
+.bat{height:10px;background:#0b0d11;border-radius:5px;margin-top:10px;overflow:hidden}.bat i{display:block;height:100%;width:0;background:var(--ok);border-radius:5px}
+.amp{height:6px;background:#0b0d11;border-radius:3px;margin-top:8px;overflow:hidden}.amp i{display:block;height:100%;width:0;background:var(--acc)}
+.note{font-size:13px;color:var(--warn);margin-top:10px;display:none}
+/* Einstellen */
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.presets button{margin:0;padding:12px 6px;font-size:14px}
+.presets small{display:block;color:var(--mut);font-weight:500;font-size:11px;margin-top:2px}
+.sl{margin:16px 0 2px}
+.sl .t{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.sl .t b{font-variant-numeric:tabular-nums;color:var(--acc)}
+.sl .h{color:var(--mut);font-size:12px;margin-top:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:4px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#2a313c;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:6px;background:#2a313c;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.sw:first-of-type{border-top:0}
+.tg{position:relative;width:52px;height:32px;flex:none}.tg input{opacity:0;width:0;height:0}
+.tg span{position:absolute;inset:0;background:#2a313c;border-radius:16px;transition:.2s}
+.tg span:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.tg input:checked+span{background:var(--ok)}.tg input:checked+span:before{transform:translateX(20px)}
+button{width:100%;padding:14px;margin-top:10px;border-radius:14px;border:1px solid #333b48;background:#232934;color:var(--fg);font:inherit;font-weight:700}
+button:active{transform:scale(.98)}
+button.p{background:var(--acc);border-color:var(--acc);color:#04202e}
+button.w{background:transparent;border-color:#5a3a3a;color:var(--bad)}
+.save{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:2;display:none;margin-top:4px}
+.save.on{display:block}
+/* Kalibrieren */
+.cal{position:relative;height:44px;background:#0b0d11;border-radius:12px;margin:12px 0 6px;overflow:hidden}
+.cal i{position:absolute;top:0;bottom:0;left:0;width:0;background:linear-gradient(90deg,#155e75,var(--acc))}
+.cal .m{position:absolute;top:18px;bottom:0;width:3px;margin-left:-1px}
+.cal .lab{position:absolute;top:3px;font-size:10px;font-weight:700;color:#cfd6e0;transform:translateX(-50%);background:rgba(11,13,17,.75);padding:1px 5px;border-radius:5px}
+.step{display:flex;gap:12px;align-items:flex-start;margin-top:12px}
+.step b{flex:none;width:26px;height:26px;border-radius:50%;background:#232934;display:grid;place-items:center;font-size:13px}
+input[type=password]{width:100%;background:#0b0d11;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.kv:first-of-type{border-top:0}
+.kv span{color:var(--mut)}.kv b{font-variant-numeric:tabular-nums}
+/* Navigation */
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(14,17,22,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);
+ display:flex;justify-content:center;padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+nav a{flex:1;max-width:140px;text-align:center;color:var(--mut);text-decoration:none;font-size:11px;font-weight:700;padding:6px 0;border-radius:12px}
+nav a svg{display:block;margin:0 auto 3px;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav a.on{color:var(--acc);background:#13202b}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%) translateY(-20px);opacity:0;background:#2a313c;color:var(--fg);
+ padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600;transition:.25s;z-index:9;max-width:90%;text-align:center;pointer-events:none}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.bad{background:#4a1f1f}
 </style></head><body>
-<h1>Bobbycar <span class="pill" id="mode">...</span></h1>
+<header><div class="dot" id="dot"></div><h1>Bobbycar</h1><span class="pill" id="mode">...</span></header>
 
-<div class="card">
- <div class="grid">
-  <div><div class="k">Geschwindigkeit (Wert der Platine)</div><div class="big" id="spd">-</div></div>
-  <div><div class="k">Akku</div><div class="big" id="volt">-<span class="unit"> V</span></div><div class="k" id="pct"></div></div>
-  <div><div class="k">Strom #0 / #1</div><div class="v" id="amp">-</div></div>
-  <div><div class="k">Stufe / Richtung</div><div class="v" id="gear">-</div></div>
+<!-- ============ FAHREN ============ -->
+<section class="tab on" id="t-drive">
+ <div id="simslot"></div>
+ <div class="card">
+  <div class="gauge">
+   <svg viewBox="0 0 200 120" aria-hidden="true">
+    <path d="M20 110 A80 80 0 0 1 180 110" stroke="#232934" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path id="arc" d="M20 110 A80 80 0 0 1 180 110" stroke="#38bdf8" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+   </svg>
+   <div class="num"><b id="spd">0</b><span>km/h (laut Platine)</span></div>
+  </div>
+  <div class="chips">
+   <div class="chip" id="c1">1</div><div class="chip" id="c2">2</div><div class="chip" id="c3">3</div>
+   <div class="chip rev" id="cr">R</div>
+  </div>
+  <div class="out"><i id="outbar"></i></div>
+  <div style="display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px"><span>rückwärts</span><span>Sollwert <b id="out" style="color:var(--fg)">0</b></span><span>vorwärts</span></div>
+  <div class="note" id="pend">Neue Einstellungen werden übernommen, sobald das Fahrzeug steht.</div>
  </div>
- <div class="k" style="margin-top:12px">Sollwert an die Motoren: <b id="out">0</b></div>
- <div class="bar"><div id="outbar"></div></div>
- <div class="k" style="margin-top:8px">Gasgriff (Rohwert): <b id="raw">-</b> &nbsp; Antwort #0: <b id="age0">-</b> &nbsp; #1: <b id="age1">-</b></div>
- <div class="msg" id="pend"></div>
-</div>
-
-<div class="card">
- <h2>Leistung</h2>
- <label>Stufe 1 (braun)</label><div class="row"><input type="range" id="gear1" min="50" max="1000" step="10"><span class="val" id="gear1v"></span></div>
- <label>Stufe 2 (Mitte)</label><div class="row"><input type="range" id="gear2" min="50" max="1000" step="10"><span class="val" id="gear2v"></span></div>
- <label>Stufe 3 (weiss)</label><div class="row"><input type="range" id="gear3" min="50" max="1000" step="10"><span class="val" id="gear3v"></span></div>
- <label>Rueckwaerts maximal</label><div class="row"><input type="range" id="reverse" min="50" max="1000" step="10"><span class="val" id="reversev"></span></div>
- <h2 style="margin-top:16px">Fahrgefuehl</h2>
- <label>Anfahren: 0 auf 100 % in</label><div class="row"><input type="range" id="rampUp" min="200" max="10000" step="100"><span class="val" id="rampUpv"></span></div>
- <label>Gas weg: 100 % auf 0 in</label><div class="row"><input type="range" id="rampDown" min="100" max="5000" step="100"><span class="val" id="rampDownv"></span></div>
- <label>Totzone am Gasgriff</label><div class="row"><input type="range" id="deadzone" min="0" max="200" step="5"><span class="val" id="deadzonev"></span></div>
- <div class="chk"><input type="checkbox" id="invLeft"> Motor #0 umkehren</div>
- <div class="chk"><input type="checkbox" id="invRight"> Motor #1 umkehren</div>
- <button class="p" onclick="save()">Speichern</button>
- <div class="msg" id="smsg"></div>
-</div>
-
-<div class="card">
- <h2>Gasgriff kalibrieren</h2>
- <div class="k">Im Kalibriermodus bekommen die Motoren immer 0. Leerlauf: <b id="cidle">-</b>, Vollgas: <b id="cfull">-</b></div>
- <button id="cbtn" onclick="calib(state.calib?'off':'on')">Kalibriermodus starten</button>
- <div id="cbox" style="display:none">
-  <button onclick="calib('idle')">1. Gas losgelassen &rarr; Leerlauf uebernehmen</button>
-  <button onclick="calib('full')">2. Gas ganz aufgedreht &rarr; Vollgas uebernehmen</button>
+ <div class="row2">
+  <div class="mini"><div class="k">Akku</div><div class="v" id="volt">-</div><div class="s" id="pct">keine Daten</div><div class="bat"><i id="batbar"></i></div></div>
+  <div class="mini"><div class="k">Motoren</div>
+   <div class="s" style="margin-top:6px">#0 <b id="a0" style="color:var(--fg)">-</b> <span id="s0"></span></div><div class="amp"><i id="ab0"></i></div>
+   <div class="s" style="margin-top:8px">#1 <b id="a1" style="color:var(--fg)">-</b> <span id="s1"></span></div><div class="amp"><i id="ab1"></i></div>
+  </div>
  </div>
- <div class="msg" id="cmsg"></div>
-</div>
+</section>
 
-<div class="card">
- <h2>WLAN-Passwort</h2>
- <input type="password" id="pass" placeholder="neues Passwort (8-32 Zeichen, leer = Start-Passwort)">
- <button onclick="setPass()">Passwort speichern</button>
- <div class="msg" id="pmsg"></div>
- <button class="w" onclick="defaults()">Werkseinstellungen (Passwort bleibt)</button>
-</div>
+<!-- ============ EINSTELLEN ============ -->
+<section class="tab" id="t-set">
+ <div class="card"><h2>Fahrprofil</h2>
+  <div class="presets">
+   <button onclick="preset(300,450,600,300,2500,1000)">Gemütlich<small>30/45/60 %</small></button>
+   <button onclick="preset(500,750,1000,500,1500,800)">Normal<small>50/75/100 %</small></button>
+   <button onclick="preset(700,900,1000,600,900,600)">Sport<small>70/90/100 %</small></button>
+  </div>
+ </div>
+ <div class="card"><h2>Leistung</h2>
+  <div class="sl"><div class="t">Stufe 1 <span class="h">(braun)</span><b id="gear1v"></b></div><input type="range" id="gear1" min="50" max="1000" step="10"></div>
+  <div class="sl"><div class="t">Stufe 2 <span class="h">(Mitte)</span><b id="gear2v"></b></div><input type="range" id="gear2" min="50" max="1000" step="10"></div>
+  <div class="sl"><div class="t">Stufe 3 <span class="h">(weiß)</span><b id="gear3v"></b></div><input type="range" id="gear3" min="50" max="1000" step="10"></div>
+  <div class="sl"><div class="t">Rückwärts max.<b id="reversev"></b></div><input type="range" id="reverse" min="50" max="1000" step="10"></div>
+ </div>
+ <div class="card"><h2>Fahrgefühl</h2>
+  <div class="sl"><div class="t">Anfahren<b id="rampUpv"></b></div><div class="h">Zeit von 0 auf 100 % - länger = sanfter</div><input type="range" id="rampUp" min="200" max="10000" step="100"></div>
+  <div class="sl"><div class="t">Ausrollen<b id="rampDownv"></b></div><div class="h">Zeit von 100 % auf 0 beim Loslassen</div><input type="range" id="rampDown" min="100" max="5000" step="100"></div>
+  <div class="sl"><div class="t">Totzone<b id="deadzonev"></b></div><div class="h">so viel Gasweg passiert noch nichts</div><input type="range" id="deadzone" min="0" max="200" step="5"></div>
+ </div>
+ <div class="card"><h2>Motoren</h2>
+  <div class="sw"><span>Motor #0 umkehren</span><label class="tg"><input type="checkbox" id="invLeft"><span></span></label></div>
+  <div class="sw"><span>Motor #1 umkehren</span><label class="tg"><input type="checkbox" id="invRight"><span></span></label></div>
+  <div class="h" style="color:var(--mut);font-size:12px">Im Fahrzeug müssen beide Räder bei Gas vorwärts drehen (Fahrzeug aufbocken und prüfen).</div>
+ </div>
+ <div class="save" id="savebar"><button class="p" onclick="save()">Änderungen speichern</button></div>
+</section>
+
+<!-- ============ KALIBRIEREN ============ -->
+<section class="tab" id="t-cal">
+ <div class="card"><h2>Gasgriff</h2>
+  <div class="cal" id="calbar"><i id="calfill"></i>
+   <div class="m" id="mi" style="background:var(--ok)"></div><div class="lab" id="li">Leerlauf</div>
+   <div class="m" id="mf" style="background:var(--warn)"></div><div class="lab" id="lf">Vollgas</div>
+  </div>
+  <div style="display:flex;justify-content:space-between;color:var(--mut);font-size:13px"><span>Rohwert jetzt: <b id="raw" style="color:var(--fg)">-</b></span><span>Leerlauf <b id="cidle">-</b> / Voll <b id="cfull">-</b></span></div>
+  <button id="cbtn" onclick="calib(state.calib?'off':'on')">Kalibrieren starten</button>
+  <div id="cbox" style="display:none">
+   <div class="step"><b>1</b><div>Gas ganz loslassen, dann:<button onclick="calib('idle')">Leerlauf übernehmen</button></div></div>
+   <div class="step"><b>2</b><div>Gas ganz aufdrehen und halten, dann:<button onclick="calib('full')">Vollgas übernehmen</button></div></div>
+   <div class="step"><b>3</b><div>Gas loslassen und Kalibrieren beenden.</div></div>
+  </div>
+  <div class="h" style="color:var(--mut);font-size:12px;margin-top:10px">Während des Kalibrierens bekommen die Motoren immer 0.</div>
+ </div>
+</section>
+
+<!-- ============ SYSTEM ============ -->
+<section class="tab" id="t-sys">
+ <div class="card"><h2>Werte</h2>
+  <div class="kv"><span>Zustand</span><b id="k-mode">-</b></div>
+  <div class="kv"><span>Antwort #0 / #1</span><b id="k-age">-</b></div>
+  <div class="kv"><span>Spannung #0 / #1</span><b id="k-volt">-</b></div>
+  <div class="kv"><span>Kilometerzähler #0 (Hall-Schritte)</span><b id="k-odo">-</b></div>
+ </div>
+ <div class="card"><h2>WLAN-Passwort</h2>
+  <input type="password" id="pass" placeholder="neues Passwort, 8-32 Zeichen" autocomplete="new-password">
+  <button onclick="setPass()">Passwort speichern</button>
+  <div class="h" style="color:var(--mut);font-size:12px;margin-top:8px">Leer lassen und speichern = Start-Passwort. Gilt nach dem nächsten Neustart.</div>
+ </div>
+ <div class="card"><h2>Zurücksetzen</h2>
+  <button class="w" onclick="defaults()">Werkseinstellungen (Passwort bleibt)</button>
+ </div>
+</section>
+
+<nav>
+ <a href="#" data-t="drive" class="on"><svg viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/></svg>Fahren</a>
+ <a href="#" data-t="set"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Einstellen</a>
+ <a href="#" data-t="cal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Kalibrieren</a>
+ <a href="#" data-t="sys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</a>
+</nav>
+<div id="toast"></div>
 
 <script>
+const $=id=>document.getElementById(id);
 const F=['gear1','gear2','gear3','reverse','rampUp','rampDown','deadzone'];
-let state={}, loaded=false, dirty=false;
-function fmt(id,v){if(id.indexOf('ramp')==0)return (v/1000).toFixed(1)+' s';return Math.round(v/10)+' %';}
-F.forEach(id=>{const e=document.getElementById(id);e.addEventListener('input',()=>{dirty=true;document.getElementById(id+'v').textContent=fmt(id,+e.value);});});
-['invLeft','invRight'].forEach(id=>document.getElementById(id).addEventListener('change',()=>dirty=true));
+const VMAX=20, ARC=251.3;
+let state={calib:false}, loaded=false, dirty=false, lastOk=0, tt=null;
+function toast(m,bad){const t=$('toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2400);}
+function fmt(id,v){return id.indexOf('ramp')==0?(v/1000).toFixed(1)+' s':Math.round(v/10)+' %';}
+function setDirty(d){dirty=d;$('savebar').classList.toggle('on',d);}
+F.forEach(id=>$(id).addEventListener('input',()=>{$(id+'v').textContent=fmt(id,+$(id).value);setDirty(true);}));
+['invLeft','invRight'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
+document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
+ document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x==a));
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id=='t-'+a.dataset.t));window.scrollTo(0,0);}));
 function post(path,data){return fetch(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data||{})}).then(r=>r.json());}
-function fill(s){F.forEach(id=>{document.getElementById(id).value=s[id];document.getElementById(id+'v').textContent=fmt(id,s[id]);});
- document.getElementById('invLeft').checked=!!s.invLeft;document.getElementById('invRight').checked=!!s.invRight;}
-function age(a){return a>99999?'nie':(a<1000?'ok':Math.round(a/1000)+' s alt');}
-async function poll(){try{const d=await (await fetch('/api/status')).json();state=d;
- const m=document.getElementById('mode');m.textContent=d.mode;m.style.color=d.mode=='BEREIT'?'var(--ok)':(d.mode=='FEHLER'?'var(--bad)':'var(--warn)');
- document.getElementById('spd').textContent=d.t0.age<1000?Math.abs(d.t0.speed).toFixed(1):'-';
- const v=d.t0.age<1000?d.t0.volt:(d.t1.age<1000?d.t1.volt:0);
- document.getElementById('volt').innerHTML=(v?v.toFixed(1):'-')+'<span class="unit"> V</span>';
- document.getElementById('pct').textContent=v?('ca. '+Math.max(0,Math.min(100,Math.round((v-30)/12*100)))+' % (10 Zellen, 30-42 V)'):'';
- document.getElementById('amp').textContent=(d.t0.age<1000?d.t0.amp.toFixed(1):'-')+' / '+(d.t1.age<1000?d.t1.amp.toFixed(1):'-')+' A';
- document.getElementById('gear').textContent=d.gear+' / '+(d.rev?'rueckwaerts':'vorwaerts');
- document.getElementById('out').textContent=d.out;document.getElementById('outbar').style.width=Math.abs(d.out)/10+'%';
- document.getElementById('outbar').style.background=d.out<0?'var(--warn)':'var(--acc)';
- document.getElementById('raw').textContent=d.raw;document.getElementById('age0').textContent=age(d.t0.age);document.getElementById('age1').textContent=age(d.t1.age);
- document.getElementById('pend').textContent=d.pending?'Neue Einstellungen werden im Stillstand uebernommen.':'';
- document.getElementById('cidle').textContent=d.settings.idleRaw;document.getElementById('cfull').textContent=d.settings.fullRaw;
- document.getElementById('cbtn').textContent=d.calib?'Kalibriermodus beenden':'Kalibriermodus starten';
- document.getElementById('cbox').style.display=d.calib?'':'none';
- if(!loaded||!dirty){fill(d.settings);loaded=true;}
-}catch(e){document.getElementById('mode').textContent='keine Verbindung';}}
-setInterval(poll,500);poll();
-async function save(){const d={};F.forEach(id=>d[id]=document.getElementById(id).value);
- d.invLeft=document.getElementById('invLeft').checked?1:0;d.invRight=document.getElementById('invRight').checked?1:0;
- const r=await post('/api/settings',d);document.getElementById('smsg').textContent=r.msg||'';dirty=false;}
-async function calib(w){const r=await post('/api/calib',{what:w});document.getElementById('cmsg').textContent=r.msg||'';}
-async function setPass(){const r=await post('/api/password',{pass:document.getElementById('pass').value});document.getElementById('pmsg').textContent=r.msg||'';document.getElementById('pass').value='';}
-async function defaults(){if(!confirm('Alle Einstellungen auf Werkseinstellung?'))return;const r=await post('/api/defaults');document.getElementById('smsg').textContent=r.msg||'';dirty=false;loaded=false;}
+function fill(s){F.forEach(id=>{$(id).value=s[id];$(id+'v').textContent=fmt(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;}
+function preset(g1,g2,g3,r,up,dn){[['gear1',g1],['gear2',g2],['gear3',g3],['reverse',r],['rampUp',up],['rampDown',dn]].forEach(([id,v])=>{$(id).value=v;$(id+'v').textContent=fmt(id,v);});setDirty(true);toast('Profil gewählt – jetzt speichern');}
+function fresh(t){return t.age<1000;}
+async function poll(){
+ try{const d=await (await fetch('/api/status',{cache:'no-store'})).json();state=d;lastOk=Date.now();
+  const m=$('mode');m.textContent=d.mode;const col=d.mode=='BEREIT'?'var(--ok)':(d.mode=='FEHLER'?'var(--bad)':'var(--warn)');
+  m.style.color=col;m.style.background=d.mode=='BEREIT'?'#0f2a1a':(d.mode=='FEHLER'?'#2e1515':'#2e2410');$('dot').style.background='var(--ok)';
+  const sp=fresh(d.t0)?Math.abs(d.t0.speed):0;$('spd').textContent=sp<10?sp.toFixed(1):Math.round(sp);
+  const arc=$('arc');arc.style.strokeDashoffset=ARC*(1-Math.min(1,sp/VMAX));arc.style.stroke=d.out<0?'var(--rev)':'var(--acc)';
+  [1,2,3].forEach(g=>$('c'+g).classList.toggle('on',d.gear==g));$('cr').classList.toggle('on',!!d.rev);
+  const ob=$('outbar'),w=Math.abs(d.out)/20;ob.style.width=w+'%';ob.style.left=d.out<0?(50-w)+'%':'50%';ob.style.background=d.out<0?'var(--rev)':'var(--acc)';$('out').textContent=d.out;
+  const v=fresh(d.t0)?d.t0.volt:(fresh(d.t1)?d.t1.volt:0);
+  if(v){const p=Math.max(0,Math.min(100,Math.round((v-30)/12*100)));$('volt').textContent=v.toFixed(1)+' V';$('pct').textContent='ca. '+p+' %';
+   const b=$('batbar');b.style.width=p+'%';b.style.background=p>40?'var(--ok)':(p>15?'var(--warn)':'var(--bad)');}
+  else{$('volt').textContent='-';$('pct').textContent='keine Daten';$('batbar').style.width='0';}
+  [0,1].forEach(i=>{const t=d['t'+i];$('a'+i).textContent=fresh(t)?t.amp.toFixed(1)+' A':'-';$('s'+i).textContent=fresh(t)?'':'(keine Antwort)';
+   $('ab'+i).style.width=fresh(t)?Math.min(100,Math.abs(t.amp)/15*100)+'%':'0';});
+  $('pend').style.display=d.pending?'block':'none';
+  // Kalibrieren
+  $('raw').textContent=d.raw;$('cidle').textContent=d.settings.idleRaw;$('cfull').textContent=d.settings.fullRaw;
+  const pct=x=>Math.min(100,x/3600*100);$('calfill').style.width=pct(d.raw)+'%';
+  [['mi','li',d.settings.idleRaw],['mf','lf',d.settings.fullRaw]].forEach(([m,l,x])=>{$(m).style.left=pct(x)+'%';$(l).style.left=pct(x)+'%';});
+  $('cbtn').textContent=d.calib?'Kalibrieren beenden':'Kalibrieren starten';$('cbtn').className=d.calib?'p':'';$('cbox').style.display=d.calib?'':'none';
+  // System
+  const ag=t=>t.age>99999?'nie':(fresh(t)?'ok':Math.round(t.age/1000)+' s alt');
+  $('k-mode').textContent=d.mode;$('k-age').textContent=ag(d.t0)+' / '+ag(d.t1);
+  $('k-volt').textContent=(fresh(d.t0)?d.t0.volt.toFixed(1):'-')+' / '+(fresh(d.t1)?d.t1.volt.toFixed(1):'-')+' V';$('k-odo').textContent=d.t0.odom;
+  if(!loaded||!dirty){fill(d.settings);loaded=true;}
+ }catch(e){if(Date.now()-lastOk>1500){$('mode').textContent='KEINE VERBINDUNG';$('mode').style.color='var(--bad)';$('dot').style.background='var(--bad)';}}
+}
+setInterval(poll,400);poll();
+async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;
+ try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
+async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
+async function setPass(){try{const r=await post('/api/password',{pass:$('pass').value});toast(r.msg||'',!r.ok);$('pass').value='';}catch(e){toast('keine Verbindung',1);}}
+async function defaults(){if(!confirm('Alle Einstellungen auf Werkseinstellung?'))return;try{const r=await post('/api/defaults');setDirty(false);loaded=false;toast(r.msg||'');}catch(e){toast('keine Verbindung',1);}}
 </script></body></html>)HTML";

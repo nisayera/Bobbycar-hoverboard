@@ -78,26 +78,30 @@ def load_page():
 
 
 SIM_PANEL = r"""
-<div class="card" style="border-color:#7a5bd1;background:#1f1a2e" id="simcard">
- <h2 style="color:#b9a3ff">Simulator (nur am Mac, nicht auf dem ESP32)</h2>
- <div class="k" id="simhw"></div>
- <label>Gasgriff-Spannung am Pin: <b id="mvv">418</b> mV</label>
+<div class="card" style="border-color:#6d4fd6;background:#1a1530" id="simcard">
+ <h2 style="color:#b9a3ff">Simulator &middot; nur am Mac</h2>
+ <div style="color:#8a93a3;font-size:12px;margin-bottom:6px" id="simhw"></div>
+ <div style="display:flex;justify-content:space-between;font-size:15px"><span>Gasgriff</span><b id="mvv" style="color:#b9a3ff">418 mV</b></div>
  <input type="range" id="mv" min="0" max="3300" step="10" value="418">
- <div class="row">
-  <button onclick="setMv(418)">Losgelassen</button><button onclick="setMv(1260)">Halbgas</button><button onclick="setMv(2100)">Vollgas</button><button onclick="setMv(0)">Kabel ab</button>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+  <button style="margin:0;padding:10px 4px;font-size:13px" onclick="setMv(418)">Los</button><button style="margin:0;padding:10px 4px;font-size:13px" onclick="setMv(1260)">Halb</button>
+  <button style="margin:0;padding:10px 4px;font-size:13px" onclick="setMv(2100)">Voll</button><button style="margin:0;padding:10px 4px;font-size:13px" onclick="setMv(0)">Kabel ab</button>
  </div>
- <label>3-Stufen-Schalter</label>
- <div class="row"><button id="g0" onclick="setGear(0)">Stufe 1</button><button id="g1" onclick="setGear(1)">Stufe 2</button><button id="g2" onclick="setGear(2)">Stufe 3</button></div>
- <div class="chk"><input type="checkbox" id="simrev"> Rueckwaerts-Schalter</div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+  <button style="margin:0;padding:10px 4px;font-size:13px" id="g0" onclick="setGear(0)">Stufe 1</button><button style="margin:0;padding:10px 4px;font-size:13px" id="g1" onclick="setGear(1)">Stufe 2</button>
+  <button style="margin:0;padding:10px 4px;font-size:13px" id="g2" onclick="setGear(2)">Stufe 3</button><button style="margin:0;padding:10px 4px;font-size:13px" id="gr" onclick="simRev=!simRev;paint()">R</button>
+ </div>
 </div>
 <script>
-let simGear=1;
-function setMv(v){document.getElementById('mv').value=v;document.getElementById('mvv').textContent=v;}
-function setGear(g){simGear=g;[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==g?'#2f5d8a':'');}
-document.getElementById('mv').addEventListener('input',e=>document.getElementById('mvv').textContent=e.target.value);
-setGear(1);
+let simGear=1, simRev=false;
+function paint(){[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==simGear?'#6d4fd6':'');document.getElementById('gr').style.background=simRev?'#b45309':'';}
+function setMv(v){document.getElementById('mv').value=v;document.getElementById('mvv').textContent=v+' mV';}
+function setGear(g){simGear=g;paint();}
+document.getElementById('mv').addEventListener('input',e=>document.getElementById('mvv').textContent=e.target.value+' mV');
+paint();
+document.getElementById('simslot').appendChild(document.getElementById('simcard'));
 setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
- body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:document.getElementById('simrev').checked?1:0})})
+ body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:simRev?1:0})})
  .then(r=>r.json()).then(d=>{document.getElementById('simhw').textContent=d.hw;}).catch(()=>{});},100);
 </script>
 """
@@ -408,10 +412,10 @@ def main():
 
     L = load_throttle()
     L.sim_init()
-    page = load_page().replace("</body>", SIM_PANEL + "</body>", 1)
-    # Simulator-Feld nach oben schieben (direkt unter die Ueberschrift)
-    page = page.replace('<div class="card">', '<div id="simslot"></div><div class="card">', 1)
-    page = page.replace("</body>", "<script>document.getElementById('simslot').appendChild(document.getElementById('simcard'));</script></body>", 1)
+    page = load_page()
+    if 'id="simslot"' not in page:                       # aeltere webpage.h ohne Platzhalter
+        page = page.replace("<body>", '<body><div id="simslot"></div>', 1)
+    page = page.replace("</body>", SIM_PANEL + "</body>", 1)
 
     link = None
     if a.port:
