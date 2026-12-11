@@ -17,7 +17,7 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 ## Zwei mögliche Wege
 
 ### Weg A: jetzige GD32F130-Platinen
-- Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2, Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
+- Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2 (per AutoDetect bestätigt), Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
 - Fehlt: Strommessung (Kandidat PA6, wichtig als Schutz), Hall-Reihenfolge, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
 - Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
 - Firmware-Basis: RoboDurden "Hoverboard-Firmware-Hack-Gen2.x-GD32".
@@ -30,7 +30,7 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 - Vor dem Kauf: Foto vom Chip, beide Motoranschlüsse sichtbar, Stecker fotografieren lassen. Nach dem Kauf: Pinbelegung an wenigen Stellen mit dem Multimeter prüfen, Chip evtl. entsperren.
 
 ### Empfehlung (Stand 11.12.)
-Hold, Button und Led sind erledigt (11.12.). Offen an Weg A: Strommessung und Hall, beides mit festgelegtem Motor. Weg B ist weniger Messarbeit.
+Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Offen an Weg A: Hall-Reihenfolge (HallOrder scheiterte, später per Firmware ausprobieren) und Strommessung (Kandidat PA6). Weg B ist weniger Messarbeit.
 
 ## Sicherheit beim Arbeiten
 - Not-Aus ist immer das Netzteil.
@@ -46,7 +46,7 @@ Hold, Button und Led sind erledigt (11.12.). Offen an Weg A: Strommessung und Ha
 5. Häkchen "Claude darf Tasten senden" sperrt Claude jederzeit.
 
 ## Nächste Schritte
-1. AutoDetect: Hall (5) und Strommessung mit festgelegtem Motor (Weg A).
+1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
 3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` auf 518 setzen), Schalter einbinden.
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.

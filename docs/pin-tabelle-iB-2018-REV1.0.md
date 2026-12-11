@@ -44,7 +44,7 @@ Ergebnisliste des Pinfinders nach Korrektur (Stufe 8 "Results"):
 | LED-Board (4 Drähte = 3 Signale + gemeinsam) | **PA15, PB3, PB4** | LED-Stufe: PA15 rot ("2. LED von 6"), PB3 rot, PB4 orange; Pinfinder speichert LED_RED=PB3, LED_ORANGE=PB4 | sicher (Zuordnung Farbe/Funktion egal) |
 | LED auf der Platine, Summer | keine | nichts gefunden, kein Summer verbaut | - |
 | CURRENT_DC (Strommessung) | OFFEN, Kandidat **PA6** | PA6 zeigt in der VBatt-Stufe konstant ca. 47,25 "V" (fester Pegel, vermutlich Ausgang des Strommess-Verstärkers mit Offset). Andere Gen2.x-Boards haben CURRENT_DC ebenfalls auf PA6 | Vermutung |
-| HALL_A/B/C | PA0/PA1/PA2 (Reihenfolge OFFEN) | Durchgangsmessung | Pins sicher, Reihenfolge offen |
+| HALL_A/B/C | **PA0, PA1, PA2** (Reihenfolge OFFEN) | Durchgangsmessung + Pinfinder-Stufe 5 "Hall" (11.12., Motor dreht dabei selbst, ca. 1,3 A bei 30 V) | Pins sicher, Reihenfolge offen |
 
 **Fallen, die passiert sind:**
 - Die Hold-Stufe misst die Akkuspannung über den gespeicherten VBATT-Pin. Solange dort noch das falsche PA0 stand, war ihr erstes Ergebnis ("SELF_HOLD PA7 //647", auch PB0 549) **falsch**. Erst VBATT korrekt setzen, dann Hold.
@@ -52,6 +52,7 @@ Ergebnisliste des Pinfinders nach Korrektur (Stufe 8 "Results"):
 - PA0 hat konstant ca. 6,72 V (Hall-Eingang mit Pull-up), PA4 konstant ca. 6,77 V (Taster-Eingang mit Pull-up). Beide nicht VBATT.
 - Der Pinfinder verarbeitet Tasten erst mit Enter (z. B. "4" + Enter). In der LED-Stufe nur den einen Buchstaben + Enter senden, keine Wörter.
 - Bereits vergebene Pins überspringt die LED-Stufe im zweiten Durchlauf.
+- Stufe 6 "HallOrder" scheiterte 5x mit "no unambiguous Hall order found": sie hat nur 3 s Zeit, der Motor dreht dabei leicht brummend in eine Richtung (ca. 1,3 A, nicht an der 2-A-Grenze). Reihenfolge deshalb später in der eigenen Firmware durch Ausprobieren der 6 Möglichkeiten bestimmen. Die Stufe CurrentDC wird erst nach erfolgreicher HallOrder freigeschaltet.
 
 ## 5. Bedienung/Verbindung
 ### Serielle Verbindung (CP2102 USB-TTL, 19200 Baud)
