@@ -1,6 +1,8 @@
-# Projektübersicht: Bobbycar mit Hoverboard-Komponenten
+# Projekt-Tagebuch: Bobbycar mit Hoverboard-Komponenten
 
-Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Details zur Platine stehen in `pin-tabelle-iB-2018-REV1.0.md`.
+> **Historisch.** Diese Seite zeigt, wie das Projekt entstanden ist (verworfene Ideen, Weg A/B). Für den Nachbau gilt die [Anleitung im Hauptordner](../../README.md#nachbau-anleitung). Der aktuelle Aufbau ist Weg A mit ESP32 als Gas-Controller.
+
+Stand: 11.12.2026 (nach AutoDetect-Sitzung). Details zur Platine stehen in [`../referenz/pin-tabelle-iB-2018-REV1.0.md`](../referenz/pin-tabelle-iB-2018-REV1.0.md).
 
 ## Ziel
 - Bobbycar (alternativ eine selbst geschweißte fahrende Bierkiste mit 4 Rädern) mit 2 Hoverboard-Nabenmotoren (6,5 Zoll, Vollgummi, ca. 350 W) als Antrieb.
@@ -8,7 +10,7 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 - Ein/Aus über den originalen Taster, Notabschaltung bei Signalverlust des Gasgriffs, sanfte Rampen.
 - Mechanische Bremse wird zusätzlich gebraucht (keine Rekuperation geplant, wegen BMS der Einhell-Akkus).
 - Akku: 2 x Einhell Power X-Change 18 V in Reihe = 36 V. Später evtl. eigener 10S-Akku mit dem alten Hoverboard-BMS.
-- Kein zusätzlicher Arduino/ESP32: Gas direkt an die Motorplatine.
+- ~~Kein zusätzlicher Arduino/ESP32: Gas direkt an die Motorplatine.~~ Verworfen: alle ADC-Pins der Platine sind belegt, deshalb liest jetzt ein ESP32 den Gasgriff.
 
 ## Hardware, die da ist
 - Hoverboard mit 2 Steuerplatinen **iB-2018-REV1.0** (Chip GD32F130C8T6, eine Platine pro Rad), 2 Motoren, defekter Originalakku (10S, Zellen tiefentladen).
@@ -19,7 +21,7 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 ### Weg A: jetzige GD32F130-Platinen
 - **11.12.: Platine ist RoboDurdens Layout Gen2.1.4, fertige Firmware läuft.** Mit Firmware "single uartBus #0" lässt sich der Motor über die Bridge-Weboberfläche (Gas-Emulation, Totmann-Knopf) vor und zurück fahren.
 - **11.12.: Beide Platinen gemeinsam gefahren** (Stand nach Neu-Flashen: **#0 = Platine mit 4-poligem LED-Kabel und Summer, #1 = Platine mit 3-poligem LED-Kabel ohne Summer**). Busverdrahtung zum Test: Adapter-GND an GND beider Platinen, Adapter-TXD an RX beider Platinen, Adapter-RXD nur an TX einer Platine (TX-Ausgänge nicht zusammenschalten). Das alte Master-Slave-Verbindungskabel wird nicht mehr gebraucht. Achtung: die Platinen beim Verkabeln eindeutig markieren (#0/#1), sie wurden einmal vertauscht.
-- Geplanter Aufbau: beide Platinen mit uartBus-Firmware (#0 und #1) an einer gemeinsamen Datenleitung, ein kleiner Mikrocontroller (z. B. Arduino Nano) liest Gasgriff und Schalter und sendet die Sollwerte; Gas-Logik aus `firmware/throttle` läuft dort.
+- Geplanter Aufbau: beide Platinen mit uartBus-Firmware (#0 und #1) an einer gemeinsamen Datenleitung, ein kleiner Mikrocontroller (umgesetzt mit einem ESP32, `firmware/esp32-controller`) liest Gasgriff und Schalter und sendet die Sollwerte; Gas-Logik aus `firmware/throttle` läuft dort.
 - Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2 (per AutoDetect bestätigt), Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
 - Fehlt: Strommessung (Kandidat PA6, wichtig als Schutz), Hall-Reihenfolge, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
 - Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
@@ -46,7 +48,7 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 
 ## Arbeiten mit Claude über die Bridge
 1. `screen` beenden, Netzteil aus.
-2. `python3 tools/bridge/bridge.py` starten, Browser zeigt `http://localhost:8765`.
+2. `python3 tools/bridge/bridge.py` starten (Details: [`tools/README.md`](../../tools/README.md)), Browser zeigt `http://localhost:8765`.
 3. Claude liest `session.log`/`status.json`, sendet Tasten über `inbox/*.cmd` und schreibt Anweisungen nach `claude_message.txt` (rechts in der Weboberfläche, mit "Erledigt"-Knopf).
 4. Beobachtungen (LED, Motor, Strom) in das Feld "Beobachtung für Claude" schreiben.
 5. Häkchen "Claude darf Tasten senden" sperrt Claude jederzeit.
@@ -54,6 +56,6 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
-3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` auf 518 setzen), Schalter einbinden.
+3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` = 518, erledigt), Schalter einbinden.
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.
 5. Mechanik: Rahmen, Lenkung, mechanische Bremse.

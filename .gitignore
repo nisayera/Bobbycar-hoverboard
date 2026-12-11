@@ -11,3 +11,6 @@ firmware/throttle/test_throttle
 # ESP32-Simulator
 tools/esp32-sim/libthrottle_sim.*
 tools/esp32-sim/sim_settings.json
+# Python
+__pycache__/
+*.pyc

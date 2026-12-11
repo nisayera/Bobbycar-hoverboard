@@ -1,0 +1,72 @@
+# 3. Verdrahtung
+
+## Übersicht
+
+```mermaid
+flowchart LR
+    AKKU["Akku 36 V<br/>(Sicherung + Schalter)"] --> P0["Platine #0"]
+    AKKU --> P1["Platine #1"]
+    AKKU --> DCDC["DC-DC 36 V → 5 V"]
+    DCDC -->|5 V| ESP["ESP32"]
+    GAS["Gasgriff<br/>+ Schalter"] --> ESP
+    ESP -->|"GPIO17 TX → RX"| P0
+    ESP -->|"GPIO17 TX → RX"| P1
+    P0 -->|"TX → GPIO16 RX"| ESP
+    P0 --> M0["Motor links"]
+    P1 --> M1["Motor rechts"]
+```
+
+Alle GND-Verbindungen (Akku-Minus, beide Platinen, ESP32, Gasgriff) sind gemeinsam.
+
+## Gasgriff YFFS-3S-THROTTLE
+
+Der Griff hat drei Stecker:
+
+| Stecker | Ader | Bedeutung |
+|---|---|---|
+| Gas | rot | +5 V |
+| | schwarz | GND |
+| | grün | Signal: 0,835 V losgelassen, 4,2 V Vollgas |
+| Vor/Rück | blau + gelb | verbunden = **rückwärts** |
+| 3 Stufen | violett | gemeinsames GND |
+| | braun | braun–violett verbunden = **Stufe 1** (schwächste) |
+| | weiß | weiß–violett verbunden = **Stufe 3**; keins verbunden = Stufe 2 |
+
+## ESP32-Anschlüsse
+
+| ESP32 | Verbunden mit |
+|---|---|
+| 5V / VIN | Gasgriff rot; im Fahrzeug Ausgang des DC-DC-Wandlers |
+| GND | Gasgriff schwarz, gelb, violett; GND beider Platinen; DC-DC-Minus |
+| **GPIO34** | Mitte des Spannungsteilers: Gasgriff grün → 10 kΩ → GPIO34 → 10 kΩ → GND |
+| **GPIO25** | Rückwärts blau |
+| **GPIO26** | Stufe braun |
+| **GPIO27** | Stufe weiß |
+| **GPIO17** (TX2) | RX von Platine #0 **und** #1 |
+| **GPIO16** (RX2) | TX von Platine **#0** (TX von #1 bleibt frei) |
+| GPIO18/19, 21/22 | frei gehalten für späteres Flashen per SWD (#0 DIO/CLK, #1 DIO/CLK), aktuell ungenutzt |
+
+Die Schalter-Eingänge nutzen die internen Pull-ups des ESP32, es braucht keine weiteren Widerstände.
+
+**Warum der Spannungsteiler?** Das Gas-Signal geht bis 4,2 V, der ESP32 verträgt nur 3,3 V. Mit 2 × 10 kΩ liegen 0,42-2,1 V am Pin.
+
+## Platinen-Stecker (4-polig, "GND TX RX 5V")
+
+| Stecker | ESP32 |
+|---|---|
+| GND | GND |
+| TX | nur bei #0: GPIO16 |
+| RX | GPIO17 (bei beiden) |
+| 5V | **nicht anschließen** (führt nur Spannung, solange der Taster gedrückt ist) |
+
+Die TX-Ausgänge der beiden Platinen dürfen nicht zusammengeschaltet werden. Deshalb kommen Rückmeldungen (Spannung, Strom, Drehzahl) beim ESP32 nur von #0 an; auf der Handy-Seite steht bei "Antwort #0 / #1" für #1 deshalb "nie".
+
+Das alte Master-Slave-Kabel zwischen den Platinen wird nicht mehr gebraucht.
+
+## Motoren und Strom
+
+- Motor-Phasen (3 dicke Kabel) und Hall-Stecker (5-polig) wie im Original an die Platinen.
+- Akku-Plus über Sicherung und Hauptschalter an beide Platinen und an den DC-DC-Wandler.
+- Ein/Aus: die Platinen halten sich nach Druck auf den Original-Taster selbst (Selbsthaltung PA3). Für Tests kann J1 mit einem Jumper überbrückt werden – dann sind sie an, solange Spannung anliegt.
+
+Weiter mit [4. ESP32 einrichten](4-esp32-einrichten.md).
