@@ -271,6 +271,7 @@ class Bridge:
         self.drive_out = 0
         self.drive_max = 300
         self.drive_slaves = [0]
+        self.drive_invert1 = False
         self.drive_hb = 0.0
         self.drive_rxbuf = b""
         self.drive_tx = 0
@@ -368,8 +369,11 @@ class Bridge:
         self.drive_mode = on
         self.add("#", "Fahrmodus %s" % ("EIN (uartBus, Gas nur mit gedruecktem Knopf)" if on else "AUS (Textmodus)"))
 
-    def drive_command(self, armed, target, vmax, slaves):
+    def drive_command(self, armed, target, vmax, slaves, invert1=None):
         self.drive_hb = time.time()
+        if invert1 is not None and bool(invert1) != self.drive_invert1:
+            self.drive_invert1 = bool(invert1)
+            self.add("#", "Platine #1 umgekehrt: %s" % ("JA" if self.drive_invert1 else "NEIN"))
         try:
             self.drive_max = max(0, min(1000, int(vmax)))
         except (TypeError, ValueError):
@@ -414,7 +418,8 @@ class Bridge:
                 continue
             try:
                 for sl in self.drive_slaves:
-                    self.link.write(uartbus_frame(sl, int(self.drive_out)))
+                    v = -int(self.drive_out) if (sl == 1 and self.drive_invert1) else int(self.drive_out)
+                    self.link.write(uartbus_frame(sl, v))
                     self.drive_tx += 1
             except (IOError, OSError):
                 pass
@@ -524,7 +529,7 @@ class Bridge:
             "log_lines_total": self.base + len(self.lines),
             "claude_message": self.claude_message(),
             "drive": {"mode": self.drive_mode, "armed": self.drive_armed, "out": int(self.drive_out),
-                      "max": self.drive_max, "slaves": self.drive_slaves, "tx": self.drive_tx,
+                      "max": self.drive_max, "slaves": self.drive_slaves, "invert1": self.drive_invert1, "tx": self.drive_tx,
                       "rx": self.drive_rx, "crc_err": self.drive_crc_err,
                       "telemetry": {k: dict(v, age=round(time.time() - v["t"], 1))
                                     for k, v in self.telemetry.items()}},
@@ -614,6 +619,7 @@ label{cursor:pointer;user-select:none}
      <label><input type="radio" name="sl" value="0" checked> #0</label>
      <label><input type="radio" name="sl" value="1"> #1</label>
      <label><input type="radio" name="sl" value="01"> beide</label></div>
+    <div class="row"><label><input type="checkbox" id="inv1"> Platine #1 umkehren (Motoren spiegelverkehrt eingebaut)</label></div>
     <button class="big" id="hold" style="margin-top:8px;background:#2f7a45;border-color:#3f9a58;touch-action:none;user-select:none">Gas (gedr&uuml;ckt halten)</button>
     <div class="row"><button onclick="document.getElementById('gas').value=0;upd()">Regler auf 0</button></div>
     <div id="tele" style="margin-top:8px;font:12.5px ui-monospace,Menlo,monospace;white-space:pre"></div>
@@ -686,9 +692,10 @@ function gasMax(){let m=parseInt(document.getElementById('gasmax').value)||300;m
  gasEl.min=-m;gasEl.max=m;return m;}
 function slaves(){const v=(document.querySelector('input[name=sl]:checked')||{value:'0'}).value;return v=='01'?[0,1]:[parseInt(v)];}
 function upd(){document.getElementById('gasval').textContent=gasEl.value;if(holding)beat();}
-function beat(){api('/api/drive',{armed:holding,target:parseInt(gasEl.value),max:gasMax(),slaves:slaves()});}
+function beat(){api('/api/drive',{armed:holding,target:parseInt(gasEl.value),max:gasMax(),slaves:slaves(),invert1:document.getElementById('inv1').checked});}
 gasEl.addEventListener('input',upd);
-document.querySelectorAll('input[name=sl]').forEach(r=>r.addEventListener('change',()=>api('/api/drive',{armed:false,target:0,max:gasMax(),slaves:slaves()})));
+document.querySelectorAll('input[name=sl]').forEach(r=>r.addEventListener('change',()=>{holding=false;beat();}));
+document.getElementById('inv1').addEventListener('change',()=>{holding=false;beat();});
 document.getElementById('gasmax').addEventListener('change',()=>{gasMax();upd();});
 function startHold(e){e.preventDefault();if(!document.getElementById('drivemode').checked)return;holding=true;
  document.getElementById('hold').textContent='GAS AKTIV - loslassen = Stopp';beat();
@@ -702,6 +709,7 @@ document.getElementById('drivemode').addEventListener('change',e=>{
  if(e.target.checked&&!confirm('Fahrmodus: Der Motor kann sich drehen. Rad frei, Haende weg, Hand am Netzteil?')){e.target.checked=false;return;}
  stopHold();api('/api/drivemode',{on:e.target.checked});});
 function showDrive(d){if(!d)return;const dm=document.getElementById('drivemode');
+ const iv=document.getElementById('inv1');if(document.activeElement!==iv)iv.checked=!!d.invert1;
  if(document.activeElement!==dm)dm.checked=d.mode;
  document.getElementById('drivebox').style.display=d.mode?'':'none';
  document.getElementById('gasout').textContent=d.out;
@@ -786,7 +794,7 @@ def make_handler(bridge):
                 return self._json({"ok": True})
             if p == "/api/drive":
                 bridge.drive_command(data.get("armed"), data.get("target", 0),
-                                     data.get("max", 300), data.get("slaves"))
+                                     data.get("max", 300), data.get("slaves"), data.get("invert1"))
                 return self._json({"ok": True})
             if p == "/api/claude":
                 bridge.claude_enabled = bool(data.get("enabled"))
