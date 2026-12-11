@@ -1,0 +1,53 @@
+# Projektübersicht: Bobbycar mit Hoverboard-Komponenten
+
+Stand: 11.12.2026. Für alle, die neu einsteigen. Details zur Platine stehen in `pin-tabelle-iB-2018-REV1.0.md`.
+
+## Ziel
+- Bobbycar (alternativ eine selbst geschweißte fahrende Bierkiste mit 4 Rädern) mit 2 Hoverboard-Nabenmotoren (6,5 Zoll, Vollgummi, ca. 350 W) als Antrieb.
+- Bedienung: Drehgasgriff YFFS-3S-THROTTLE mit Vor-/Rückwärts-Schalter und 3 Leistungsstufen (50/75/100 %, rückwärts max. 50 %).
+- Ein/Aus über den originalen Taster, Notabschaltung bei Signalverlust des Gasgriffs, sanfte Rampen.
+- Mechanische Bremse wird zusätzlich gebraucht (keine Rekuperation geplant, wegen BMS der Einhell-Akkus).
+- Akku: 2 x Einhell Power X-Change 18 V in Reihe = 36 V. Später evtl. eigener 10S-Akku mit dem alten Hoverboard-BMS.
+- Kein zusätzlicher Arduino/ESP32: Gas direkt an die Motorplatine.
+
+## Hardware, die da ist
+- Hoverboard mit 2 Steuerplatinen **iB-2018-REV1.0** (Chip GD32F130C8T6, eine Platine pro Rad), 2 Motoren, defekter Originalakku (10S, Zellen tiefentladen).
+- ST-Link V2 (Flashen), USB-TTL-Adapter CP2102 (serielle Verbindung), Labornetzteil (max. ca. 32 V), Multimeter, Oszilloskop, Widerstände (2 x 10 kOhm für den Gas-Spannungsteiler), Lackdraht 0,1-0,15 mm (zum Abgreifen von Chip-Pins).
+
+## Zwei mögliche Wege
+
+### Weg A: jetzige GD32F130-Platinen
+- Bekannt: Motorendstufe (6 Pins), Hall-Pins, Batteriespannung PA5, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
+- Fehlt: Selbsthaltung, Taster, Strommessung (wichtig als Schutz), LED, Buzzer, Hall-Zuordnung, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
+- Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
+- Firmware-Basis: RoboDurden "Hoverboard-Firmware-Hack-Gen2.x-GD32".
+
+### Weg B: andere Platine kaufen (Single-Mainboard)
+- Eine Hauptplatine für beide Motoren mit **STM32F103RCT6** (bevorzugt) oder GD32F103RCT6.
+- Dafür gibt es die dokumentierte FOC-Firmware von EmanuelFeru (hoverboard-firmware-hack-FOC) und Bobbycar-Varianten (z. B. Protomosh "hoverboard-firmware-hack-FOC-bbcar"). Pinbelegung dokumentiert, Gas über die Seitenplatinen-Stecker (PA2/PA3 als ADC).
+- Schalter für Vor/Rück und 3 Stufen brauchen vermutlich eigenen Zusatzcode (Logik liegt in `firmware/throttle`).
+- Kandidat: Kleinanzeigen-Angebot (neu, ca. 25 € VB), Fotos zeigen STM32F103RCT6, Platine "G2 20160617". Noch nicht gekauft, offen: Seitenplatinen-Stecker, Spannung.
+- Vor dem Kauf: Foto vom Chip, beide Motoranschlüsse sichtbar, Stecker fotografieren lassen. Nach dem Kauf: Pinbelegung an wenigen Stellen mit dem Multimeter prüfen, Chip evtl. entsperren.
+
+### Empfehlung (Stand 11.12.)
+AutoDetect-Stufen Hold (2) und Led (4) an Weg A noch durchführen, ohne Motorphasen. Je nach Ergebnis entscheiden. Weg B ist weniger Messarbeit.
+
+## Sicherheit beim Arbeiten
+- Not-Aus ist immer das Netzteil.
+- Netzteil ca. 30 V, Strombegrenzung ca. 2 A, nicht unter 20 V.
+- Motor fest montieren oder dicke Phasenkabel abziehen, wenn nicht gebraucht.
+- Pinfinder-Stufe 0 ("do all") und VBatt steuern den Motor an.
+
+## Arbeiten mit Claude über die Bridge
+1. `screen` beenden, Netzteil aus.
+2. `python3 tools/bridge/bridge.py` starten, Browser zeigt `http://localhost:8765`.
+3. Claude liest `session.log`/`status.json`, sendet Tasten über `inbox/*.cmd` und schreibt Anweisungen nach `claude_message.txt` (rechts in der Weboberfläche, mit "Erledigt"-Knopf).
+4. Beobachtungen (LED, Motor, Strom) in das Feld "Beobachtung für Claude" schreiben.
+5. Häkchen "Claude darf Tasten senden" sperrt Claude jederzeit.
+
+## Nächste Schritte
+1. AutoDetect: Hold und Led (Weg A), Ergebnisse in die Pin-Tabelle.
+2. Entscheidung Weg A oder B, ggf. Platine kaufen.
+3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` auf 518 setzen), Schalter einbinden.
+4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.
+5. Mechanik: Rahmen, Lenkung, mechanische Bremse.

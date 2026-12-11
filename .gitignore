@@ -1,0 +1,10 @@
+# Laufzeitdateien der Bridge
+tools/bridge/session.log
+tools/bridge/status.json
+tools/bridge/status.json.tmp
+tools/bridge/inbox/
+tools/bridge/claude_message.txt
+# Build
+firmware/throttle/test_throttle
+*.o
+.DS_Store
