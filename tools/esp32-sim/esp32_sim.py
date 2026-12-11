@@ -14,6 +14,8 @@ Mit --port /dev/cu.usbserial-0001: schickt die Sollwerte per uartBus an die echt
 
 Start:  python3 esp32_sim.py               (nur Simulation)
         python3 esp32_sim.py --port auto   (echte Platinen ueber den USB-Adapter)
+        python3 esp32_sim.py --lan         (auch vom Handy im selben WLAN erreichbar, Link mit Schluessel
+                                            wird im Terminal angezeigt; macOS fragt evtl. nach Freigabe)
 Ende:   Strg+C
 
 Benoetigt: python3 und einen C-Compiler (cc), auf dem Mac aus den Xcode Command Line Tools.
@@ -24,7 +26,9 @@ import ctypes
 import json
 import os
 import re
+import secrets
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -301,10 +305,27 @@ def frame(slave, speed):
     return body + bytes([c & 0xFF, c >> 8])
 
 
-def make_handler(sim, page):
+def lan_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))   # sendet nichts, ermittelt nur die eigene WLAN-Adresse
+        return s.getsockname()[0]
+    except OSError:
+        return "IP-des-Mac"
+    finally:
+        s.close()
+
+
+def make_handler(sim, page, key=None):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def _authorized(self):
+            if key is None:
+                return True
+            c = self.headers.get("Cookie", "")
+            return ("simkey=%s" % key) in [x.strip() for x in c.split(";")]
 
         def _send(self, code, body, ctype):
             b = body.encode("utf-8")
@@ -319,7 +340,20 @@ def make_handler(sim, page):
             self._send(200, json.dumps(obj), "application/json")
 
         def do_GET(self):
-            p = urlparse(self.path).path
+            u = urlparse(self.path)
+            p = u.path
+            if key is not None and p == "/" and parse_qs(u.query).get("k", [""])[0] == key:
+                b = page.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(b)))
+                self.send_header("Set-Cookie", "simkey=%s; Path=/; SameSite=Strict; HttpOnly" % key)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(b)
+                return
+            if not self._authorized():
+                return self._send(403, "Zugang nur ueber den Link mit Schluessel aus dem Terminal", "text/plain; charset=utf-8")
             if p == "/":
                 self._send(200, page, "text/html; charset=utf-8")
             elif p == "/api/status":
@@ -331,7 +365,9 @@ def make_handler(sim, page):
             # wie beim ESP32: Formulardaten; fremde Seiten koennen per CORS nichts lesen, aber senden -
             # deshalb nur Anfragen ohne fremden Origin annehmen
             origin = self.headers.get("Origin")
-            if origin and not re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", origin):
+            if origin and urlparse(origin).netloc != self.headers.get("Host", ""):
+                return self._send(403, "verboten", "text/plain")
+            if not self._authorized():
                 return self._send(403, "verboten", "text/plain")
             n = int(self.headers.get("Content-Length", "0") or 0)
             a = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
@@ -367,6 +403,7 @@ def main():
     ap.add_argument("--port", help="'auto' oder z. B. /dev/cu.usbserial-0001: echte Platinen ansteuern")
     ap.add_argument("--http-port", type=int, default=8766)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--lan", action="store_true", help="auch im WLAN erreichbar (Handy), nur mit Schluessel-Link")
     a = ap.parse_args()
 
     L = load_throttle()
@@ -400,10 +437,14 @@ def main():
     def _term(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, _term)      # auch beim Beenden von aussen zum Schluss 0 senden
-    httpd = ThreadingHTTPServer(("127.0.0.1", a.http_port), make_handler(sim, page))
-    url = "http://localhost:%d" % a.http_port
+    key = secrets.token_urlsafe(9) if a.lan else None
+    httpd = ThreadingHTTPServer(("0.0.0.0" if a.lan else "127.0.0.1", a.http_port), make_handler(sim, page, key))
+    url = "http://localhost:%d" % a.http_port + ("/?k=%s" % key if key else "")
     print("\n  ESP32-Simulator laeuft:  %s\n  Modus: %s\n  Beenden: Strg+C\n" %
           (url, "echte Platinen" if link else "reine Simulation"))
+    if a.lan:
+        print("  Handy (im selben WLAN):  http://%s:%d/?k=%s" % (lan_ip(), a.http_port, key))
+        print("  Diesen Link nicht weitergeben. Neuer Schluessel bei jedem Start.\n")
     if not a.no_browser:
         try:
             webbrowser.open(url)
