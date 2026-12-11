@@ -1,6 +1,6 @@
 # Projektübersicht: Bobbycar mit Hoverboard-Komponenten
 
-Stand: 11.12.2026. Für alle, die neu einsteigen. Details zur Platine stehen in `pin-tabelle-iB-2018-REV1.0.md`.
+Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Details zur Platine stehen in `pin-tabelle-iB-2018-REV1.0.md`.
 
 ## Ziel
 - Bobbycar (alternativ eine selbst geschweißte fahrende Bierkiste mit 4 Rädern) mit 2 Hoverboard-Nabenmotoren (6,5 Zoll, Vollgummi, ca. 350 W) als Antrieb.
@@ -17,8 +17,8 @@ Stand: 11.12.2026. Für alle, die neu einsteigen. Details zur Platine stehen in 
 ## Zwei mögliche Wege
 
 ### Weg A: jetzige GD32F130-Platinen
-- Bekannt: Motorendstufe (6 Pins), Hall-Pins, Batteriespannung PA5, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
-- Fehlt: Selbsthaltung, Taster, Strommessung (wichtig als Schutz), LED, Buzzer, Hall-Zuordnung, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
+- Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2, Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
+- Fehlt: Strommessung (Kandidat PA6, wichtig als Schutz), Hall-Reihenfolge, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
 - Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
 - Firmware-Basis: RoboDurden "Hoverboard-Firmware-Hack-Gen2.x-GD32".
 
@@ -30,7 +30,7 @@ Stand: 11.12.2026. Für alle, die neu einsteigen. Details zur Platine stehen in 
 - Vor dem Kauf: Foto vom Chip, beide Motoranschlüsse sichtbar, Stecker fotografieren lassen. Nach dem Kauf: Pinbelegung an wenigen Stellen mit dem Multimeter prüfen, Chip evtl. entsperren.
 
 ### Empfehlung (Stand 11.12.)
-AutoDetect-Stufen Hold (2) und Led (4) an Weg A noch durchführen, ohne Motorphasen. Je nach Ergebnis entscheiden. Weg B ist weniger Messarbeit.
+Hold, Button und Led sind erledigt (11.12.). Offen an Weg A: Strommessung und Hall, beides mit festgelegtem Motor. Weg B ist weniger Messarbeit.
 
 ## Sicherheit beim Arbeiten
 - Not-Aus ist immer das Netzteil.
@@ -46,7 +46,7 @@ AutoDetect-Stufen Hold (2) und Led (4) an Weg A noch durchführen, ohne Motorpha
 5. Häkchen "Claude darf Tasten senden" sperrt Claude jederzeit.
 
 ## Nächste Schritte
-1. AutoDetect: Hold und Led (Weg A), Ergebnisse in die Pin-Tabelle.
+1. AutoDetect: Hall (5) und Strommessung mit festgelegtem Motor (Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
 3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` auf 518 setzen), Schalter einbinden.
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.

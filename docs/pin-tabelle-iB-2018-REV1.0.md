@@ -1,6 +1,6 @@
 # Hoverboard-Controller iB-2018-REV1.0 (GD32F130C8T6, FD6287T): Messungen, Pins, Erkenntnisse
 
-Stand: 9.12.2026. Ziel dieses Dokuments: Man soll in Jahren mit dieser Platine weiterarbeiten können, ohne Messungen zu wiederholen. Gemessene Fakten sind getrennt von Vermutungen. "OFFEN" = noch nicht bekannt.
+Stand: 11.12.2026. Ziel dieses Dokuments: Man soll in Jahren mit dieser Platine weiterarbeiten können, ohne Messungen zu wiederholen. Gemessene Fakten sind getrennt von Vermutungen. "OFFEN" = noch nicht bekannt.
 
 ## 1. Platine im Überblick
 - Typ: Split-Board (Gen2.x-Familie), eine Platine pro Rad, Aufdruck "iB-2018-REV1.0" und "36V". Zwei Platinen: Master und Slave möglich.
@@ -30,14 +30,28 @@ Foto fix, Text aufrecht. U6 = GD32, Pin 1 unten links, gegen den Uhrzeigersinn. 
 - Pin-Funktionen sind aus dem Standard-Pinout, vor dem Flashen gegen das Datasheet prüfen.
 
 ### Widerstand gegen GND (Netzteil aus, Ω-Modus), rechte Seite U6
-Pin 13: 52,25 k, Pin 14: 9,77 k, Pin 15: 0,93 k, Pin 16: 10,97 k, Pin 17/18/19: je 3,2 k (Pin 17 gegen 19 = 6,3 k, also nicht verbunden). Pin 17-19 (PA7, PB0, PB1) wahrscheinlich unbelegt, Kandidaten für Gas-Eingang und Schalter.
+Pin 13: 52,25 k, Pin 14: 9,77 k, Pin 15: 0,93 k, Pin 16: 10,97 k, Pin 17/18/19: je 3,2 k (Pin 17 gegen 19 = 6,3 k, also nicht verbunden). Pin 17-19 (PA7, PB0, PB1) wahrscheinlich unbelegt, Kandidaten für Gas-Eingang und Schalter (Hold-Stufe hat nicht PA7 ergeben, sondern PA3; PA7/PB0 reagierten nur in der fehlerhaften ersten Hold-Runde).
 CN1 DATA gegen GND: 15,5 k. DATA gegen Pin 14: 27 k (läuft vermutlich über GND, kein Nachweis einer Verbindung).
 
-## 4. AutoDetect/Pinfinder-Ergebnisse (9.12.)
-- **VBATT = PA5** (Handtest: PA5 folgt der Netzteilspannung, bei ca. 24 V zeigt es ca. 23,8 V, bei ca. 30 V ca. 29,5 V; mit der Standard-Skalierung des Programms also fast direkt die echte Spannung). Der Test: Spannung am Netzteil ändern und beobachten, ob der Wert mitgeht.
-- **PA0 ist NICHT VBatt**: konstant 6,72 V (passt dazu, dass PA0 ein Hall-Eingang mit Pull-up ist, siehe Tabelle). Das Programm listete trotzdem "#define VBATT PA0", das ist falsch und muss von Hand korrigiert werden.
-- PA4: konstant ca. 6,73 V, Funktion OFFEN (vermutlich Pull-up oder fester Pegel).
-- Andere Stufen (Hold/Selbsthaltung, LED, Hall-Bestätigung, Button, Strommessung, Buzzer): OFFEN. Stufe VBatt wurde ohne Motorphasen-Kabel nicht automatisch fertig, weil die Automatik den Motor drehen will (siehe 5.).
+## 4. AutoDetect/Pinfinder-Ergebnisse (Stand 11.12.)
+Ergebnisliste des Pinfinders nach Korrektur (Stufe 8 "Results"):
+
+| Funktion | Pin | Wie ermittelt | Sicherheit |
+|---|---|---|---|
+| VBATT (Akkuspannung) | **PA5** | Handtest 9.12. (Wert folgt der Netzteilspannung: 24 V -> 23,8 V, 30 V -> 29,5 V), am 11.12. per 'f' im Pinfinder eingetragen | sicher |
+| SELF_HOLD (Selbsthaltung) | **PA3** | Abschaltrunde der Hold-Stufe: Platine ging bei PA3 aus, Pinfinder hat PA3 gespeichert. Gegenprobe: in der Button-Stufe hielt PA3 die Platine ohne Jumper an | sehr wahrscheinlich |
+| BUTTON_PU (Ein/Aus-Taster, mit Pull-up) | **PA4** | Button-Stufe: einziger Pin, der sich zwischen Taster offen/gebrückt ändert | wahrscheinlich |
+| LED-Board (4 Drähte = 3 Signale + gemeinsam) | **PA15, PB3, PB4** | LED-Stufe: PA15 rot ("2. LED von 6"), PB3 rot, PB4 orange; Pinfinder speichert LED_RED=PB3, LED_ORANGE=PB4 | sicher (Zuordnung Farbe/Funktion egal) |
+| LED auf der Platine, Summer | keine | nichts gefunden, kein Summer verbaut | - |
+| CURRENT_DC (Strommessung) | OFFEN, Kandidat **PA6** | PA6 zeigt in der VBatt-Stufe konstant ca. 47,25 "V" (fester Pegel, vermutlich Ausgang des Strommess-Verstärkers mit Offset). Andere Gen2.x-Boards haben CURRENT_DC ebenfalls auf PA6 | Vermutung |
+| HALL_A/B/C | PA0/PA1/PA2 (Reihenfolge OFFEN) | Durchgangsmessung | Pins sicher, Reihenfolge offen |
+
+**Fallen, die passiert sind:**
+- Die Hold-Stufe misst die Akkuspannung über den gespeicherten VBATT-Pin. Solange dort noch das falsche PA0 stand, war ihr erstes Ergebnis ("SELF_HOLD PA7 //647", auch PB0 549) **falsch**. Erst VBATT korrekt setzen, dann Hold.
+- In der Abschaltrunde ("nothing found ... board will shut off") gibt der Pinfinder Pin für Pin frei und speichert jeweils den aktuellen Pin; die Platine geht beim echten Haltepin aus, der bleibt gespeichert. Ergebnis erst nach Neustart mit '8' prüfen.
+- PA0 hat konstant ca. 6,72 V (Hall-Eingang mit Pull-up), PA4 konstant ca. 6,77 V (Taster-Eingang mit Pull-up). Beide nicht VBATT.
+- Der Pinfinder verarbeitet Tasten erst mit Enter (z. B. "4" + Enter). In der LED-Stufe nur den einen Buchstaben + Enter senden, keine Wörter.
+- Bereits vergebene Pins überspringt die LED-Stufe im zweiten Durchlauf.
 
 ## 5. Bedienung/Verbindung
 ### Serielle Verbindung (CP2102 USB-TTL, 19200 Baud)
@@ -83,4 +97,4 @@ Dateien: `firmware/throttle/` (throttle.h, throttle.c, test_throttle.c). Filter,
 Die Pin-Suche an diesen GD32F130-Platinen ist aufwendig (Selbsthaltung, Taster, Strommessung, LED, 4 Pins für den Gasgriff noch OFFEN). Alternative, die geprüft wird: eine **einzelne Hoverboard-Hauptplatine mit beiden Motorcontrollern** (Chip STM32F103RCT6 oder GD32F103RCT6). Dafür gibt es die FOC-Firmware von EmanuelFeru und eine Bobbycar-Variante (Protomosh "hoverboard-firmware-hack-FOC-bbcar", nur für Single-Mainboards mit diesen Chips). Beim Kauf: Foto vom Chip verlangen, zwei Motoranschlüsse mit je 3 dicken Kabeln und zwei 4-polige Seitenplatinen-Stecker erwarten.
 
 ## 11. Noch offen
-Selbsthaltung, Taster-Pin, Strommessung (R34/R35, U2), LED, Buzzer, Hall-Zuordnung, 4 freie Pins für den Gasgriff, Mechanik (Rahmen, Lenkung, mechanische Bremse), Akku/BMS/Rekuperation.
+Strommessung (Kandidat PA6, Stufe CurrentDC braucht laufenden Motor), Hall-Reihenfolge (Stufe 5, braucht Motor), 4 freie Pins für den Gasgriff, Mechanik (Rahmen, Lenkung, mechanische Bremse), Akku/BMS/Rekuperation.
