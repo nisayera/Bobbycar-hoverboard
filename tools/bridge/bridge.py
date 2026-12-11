@@ -609,8 +609,11 @@ label{cursor:pointer;user-select:none}
    <div id="drivebox" style="display:none">
     <div class="row">Gas: <b id="gasval" style="margin-left:6px">0</b> <span style="margin-left:auto;color:var(--mut)">gesendet: <b id="gasout">0</b></span></div>
     <input type="range" id="gas" min="-300" max="300" step="10" value="0" style="width:100%">
-    <div class="row"><label>max <input type="text" id="gasmax" value="300" style="width:70px"></label>
-     <label style="margin-left:auto"><input type="checkbox" id="sl1"> Platine #1 auch</label></div>
+    <div class="row"><label>max <input type="text" id="gasmax" value="300" style="width:70px"></label></div>
+    <div class="row" style="gap:10px"><b>Platine:</b>
+     <label><input type="radio" name="sl" value="0" checked> #0</label>
+     <label><input type="radio" name="sl" value="1"> #1</label>
+     <label><input type="radio" name="sl" value="01"> beide</label></div>
     <button class="big" id="hold" style="margin-top:8px;background:#2f7a45;border-color:#3f9a58;touch-action:none;user-select:none">Gas (gedr&uuml;ckt halten)</button>
     <div class="row"><button onclick="document.getElementById('gas').value=0;upd()">Regler auf 0</button></div>
     <div id="tele" style="margin-top:8px;font:12.5px ui-monospace,Menlo,monospace;white-space:pre"></div>
@@ -681,10 +684,11 @@ let holding=false, hbTimer=null;
 const gasEl=document.getElementById('gas');
 function gasMax(){let m=parseInt(document.getElementById('gasmax').value)||300;m=Math.max(10,Math.min(1000,m));
  gasEl.min=-m;gasEl.max=m;return m;}
-function slaves(){return document.getElementById('sl1').checked?[0,1]:[0];}
+function slaves(){const v=(document.querySelector('input[name=sl]:checked')||{value:'0'}).value;return v=='01'?[0,1]:[parseInt(v)];}
 function upd(){document.getElementById('gasval').textContent=gasEl.value;if(holding)beat();}
 function beat(){api('/api/drive',{armed:holding,target:parseInt(gasEl.value),max:gasMax(),slaves:slaves()});}
 gasEl.addEventListener('input',upd);
+document.querySelectorAll('input[name=sl]').forEach(r=>r.addEventListener('change',()=>api('/api/drive',{armed:false,target:0,max:gasMax(),slaves:slaves()})));
 document.getElementById('gasmax').addEventListener('change',()=>{gasMax();upd();});
 function startHold(e){e.preventDefault();if(!document.getElementById('drivemode').checked)return;holding=true;
  document.getElementById('hold').textContent='GAS AKTIV - loslassen = Stopp';beat();
