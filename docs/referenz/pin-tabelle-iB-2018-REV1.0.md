@@ -1,5 +1,7 @@
 # Hoverboard-Controller iB-2018-REV1.0 (GD32F130C8T6, FD6287T): Messungen, Pins, Erkenntnisse
 
+> Referenz mit allen Messungen. Für den Nachbau reicht die [Anleitung](../../README.md#nachbau-anleitung). Abschnitte 3-11 sind in der Reihenfolge der Untersuchung entstanden; ältere Annahmen sind durch den Befund direkt hierunter überholt. Der Gasgriff hängt inzwischen am ESP32, nicht an der Platine.
+
 > **Wichtigster Befund (11.12.2026): Diese Platine ist RoboDurdens Layout "Gen2.1.4" (früher "2.3").**
 > Referenzfoto `Overview/Gen2.1.4.jpg` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x zeigt genau diese Platine. Pinbelegung: `HoverBoardGigaDevice/Inc/defines/defines_2-1-4.h` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32.
 > Test mit der fertigen Firmware `BinariesReadyToFlash/hoverboard 2.1.4 master Dummy.bin` (per OpenOCD geflasht): **Motor dreht langsam vor und zurück, Hall-Reihenfolge stimmt.**
@@ -20,7 +22,7 @@
 | BLDC GH/GL, BH/BL, YH/YL | PA10/PB15, PA9/PB14, PA8/PB13 | bestätigt (Durchgang) |
 | USART0 TX/RX | PB6 / PB7 (4-poliger Stecker "GND TX RX 5V") | bestätigt (Pinfinder-Verbindung) |
 
-**Folge für den Gasgriff:** Alle ADC-fähigen Pins des GD32F130 (PA0-PA7, PB0, PB1) sind belegt. `REMOTE_ADC` der Firmware nutzt PA2/PA3, PA2 ist hier aber HALL_C. Der Gas-Eingang muss anders gelöst werden (offen).
+**Folge für den Gasgriff:** Alle ADC-fähigen Pins des GD32F130 (PA0-PA7, PB0, PB1) sind belegt. `REMOTE_ADC` der Firmware nutzt PA2/PA3, PA2 ist hier aber HALL_C. Der Gas-Eingang muss anders gelöst werden: gelöst mit einem ESP32 (`firmware/esp32-controller`).
 
 Stand: 11.12.2026. Ziel dieses Dokuments: Man soll in Jahren mit dieser Platine weiterarbeiten können, ohne Messungen zu wiederholen. Gemessene Fakten sind getrennt von Vermutungen. "OFFEN" = noch nicht bekannt.
 
@@ -108,7 +110,7 @@ Ergebnisliste des Pinfinders nach Korrektur (Stufe 8 "Results"):
 - Fahrstufen 50/75/100 %, Rückwärts auf 50 % begrenzt (anpassbar). Benötigt 3 freie Schalter-Pins plus 1 ADC-Pin am Controller (4 freie Pins OFFEN, Kandidaten PA7, PB0, PB1 und evtl. weitere).
 
 ## 8. Firmware-Logik (am PC getestet, 23 Tests)
-Dateien: `firmware/throttle/` (throttle.h, throttle.c, test_throttle.c). Filter, Totzone 5 %, Rampe hoch 1,5 s / runter 0,8 s, Notabschaltung sofort bei Signalverlust (ADC < 310 oder > 3000), Start und Wiederanlauf nur mit Gas im Leerlauf, Richtungswechsel nur im Stillstand, Fahrstufe jederzeit wechselbar, Schalter entprellt. Geplante Änderung: `adc_idle_nom` von 496 auf 518 setzen (passt zum gemessenen Leerlauf 0,835 V halbiert), noch nicht eingetragen. Pins und Schalter-Dekodierung kommen aus der Firmware-Umgebung.
+Dateien: `firmware/throttle/` (throttle.h, throttle.c, test_throttle.c). Filter, Totzone 5 %, Rampe hoch 1,5 s / runter 0,8 s, Notabschaltung sofort bei Signalverlust (ADC < 310 oder > 3000), Start und Wiederanlauf nur mit Gas im Leerlauf, Richtungswechsel nur im Stillstand, Fahrstufe jederzeit wechselbar, Schalter entprellt. `adc_idle_nom` = 518 (gemessener Leerlauf 0,835 V halbiert), eingetragen. Pins und Schalter-Dekodierung kommen aus der Firmware-Umgebung.
 
 ## 9. Erkenntnisse und Fallen
 - J1 (Ein/Aus) hat keinen Durchgang zu R94, R63, R62, R56.

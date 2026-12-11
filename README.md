@@ -1,34 +1,69 @@
-# Bobbycar mit Hoverboard-Komponenten
+# Bobbycar mit Hoverboard-Antrieb
 
-Umbau eines Bobbycars (oder einer fahrenden Bierkiste) mit zwei Hoverboard-Nabenmotoren, den originalen Hoverboard-Steuerplatinen und einem Drehgasgriff mit Vor-/Rückwärts- und 3-Stufen-Schalter. Akku: 2 x Einhell Power X-Change 18 V in Reihe (36 V).
-
-## Inhalt
-
-| Ordner | Was |
-|---|---|
-| `docs/projekt-uebersicht.md` | Ziel, Hardware, Weg A/B, Sicherheit, Arbeiten mit Claude, nächste Schritte (hier anfangen) |
-| `docs/pin-tabelle-iB-2018-REV1.0.md` | Alle Messungen, Pins, Flash-Methode und Erkenntnisse zur Platine iB-2018-REV1.0 (GD32F130C8T6) |
-| `firmware/throttle/` | Gas-Logik in C: Filter, Totzone, Rampen, Fahrstufen, Rückwärts, Notabschaltung bei Signalverlust, mit Tests |
-| `CLAUDE.md` | Regeln: keine Geheimnisse, keine persönlichen Daten |
-| `firmware/esp32-controller/` | ESP32-Sketch: Gasgriff + Schalter -> beide Platinen per uartBus, mit PC-Test |
-| `tools/esp32-sim/` | Simulator der ESP32-Handy-Seite am Mac (gleiche Gas-Logik, optional echte Platinen über USB-Adapter) |
-| `tools/bridge/` | Bridge für den USB-TTL-Adapter: Weboberfläche im Browser plus Datei-Schnittstelle (für Claude) |
-
-## Gas-Logik testen (am PC)
+Ein Bobbycar (oder eine fahrende Bierkiste) mit zwei Hoverboard-Nabenmotoren. Die **originalen Hoverboard-Platinen** bleiben drin und bekommen eine fertige Firmware, ein **ESP32** liest einen **Drehgasgriff mit Vor/Rück- und 3-Stufen-Schalter** und schickt die Sollwerte an beide Platinen. Über das Handy (eigenes WLAN des ESP32) sieht man Spannung, Strom und Geschwindigkeit und kann Leistung, Rampen und Totzone einstellen.
 
 ```
-cd firmware/throttle
-cc -std=c99 -Wall -o test_throttle test_throttle.c throttle.c && ./test_throttle
+ Gasgriff + Schalter ──► ESP32 ──UART 19200 Baud──► Platine #0 ──► Motor links
+                          │          (uartBus)    └► Platine #1 ──► Motor rechts
+                          └── WLAN "Bobbycar" ──► Handy-Seite (Anzeige + Einstellungen)
 ```
 
-## Bridge starten (macOS, nur Python-Standardbibliothek)
-
-```
-python3 tools/bridge/bridge.py
-```
-
-Öffnet `http://localhost:8765`. Adapter wird automatisch gesucht (`/dev/cu.usbserial-*`), 19200 Baud. Vorher ein laufendes `screen` beenden. Not-Aus ist immer das Netzteil.
+> ⚠️ **Sicherheit:** Hoverboard-Motoren haben viel Drehmoment, Akkus liefern hohe Ströme. Erste Tests immer mit aufgebocktem Fahrzeug bzw. festgelegtem Motor und einem **Labornetzteil mit ca. 2 A Strombegrenzung**. Not-Aus ist das Netzteil. Ein Bobbycar mit diesem Antrieb braucht eine **mechanische Bremse**. Nachbau auf eigene Gefahr.
 
 ## Stand
 
-Siehe Abschnitt 10 und 11 in `docs/pin-tabelle-iB-2018-REV1.0.md`.
+| Teil | Stand |
+|---|---|
+| Platinen iB-2018-REV1.0 identifiziert (RoboDurden Layout **Gen2.1.4**) | ✅ |
+| Fertige Firmware `uartBus #0/#1` geflasht, beide Motoren gemeinsam am Netzteil gefahren | ✅ |
+| Gas-Logik (Filter, Totzone, Rampen, Stufen, Notabschaltung) | ✅ am PC getestet (23 Tests) |
+| ESP32-Sketch mit Handy-Seite | ✅ am PC getestet (Attrappen), Simulator steuert echte Platinen |
+| Mechanik (Rahmen, Lenkung, Bremse), Akku im Fahrzeug | ⏳ offen |
+
+## Nachbau-Anleitung
+
+Der Reihe nach durcharbeiten:
+
+1. [Stückliste](docs/1-stueckliste.md) – was du brauchst
+2. [Platinen flashen](docs/2-platinen-flashen.md) – Platine erkennen, entsperren, Firmware `uartBus #0` / `#1` aufspielen
+3. [Verdrahtung](docs/3-verdrahtung.md) – Gasgriff, Schalter, ESP32, Platinen, Stromversorgung
+4. [ESP32 einrichten](docs/4-esp32-einrichten.md) – Sketch hochladen, WLAN, Handy-Seite
+5. [Inbetriebnahme](docs/5-inbetriebnahme.md) – erster Test, Gasgriff kalibrieren, Motorrichtung, Fehlersuche
+
+Ohne Hardware ausprobieren: [ESP32-Simulator](tools/README.md#esp32-simulator) zeigt die Handy-Seite am PC.
+
+## Ordnerstruktur
+
+```
+docs/                      Nachbau-Anleitung (Schritt 1-5) und Protokoll
+  referenz/                Alle Messungen zur Platine iB-2018-REV1.0 (Pins, Flashen, Fallen)
+  entwicklung/             Projekt-Tagebuch: wie es dazu kam, verworfene Wege
+firmware/
+  throttle/                Gas-Logik in C (hardwareunabhängig) + Tests
+  esp32-controller/        Arduino-Sketch für den ESP32 (+ Kopie der Gas-Logik, PC-Test)
+tools/
+  bridge/                  USB-TTL-Adapter im Browser (serielle Konsole, Fahrmodus zum Testen)
+  esp32-sim/               ESP32-Simulator am PC, optional mit echten Platinen
+  check-privacy.sh         Prüft vor dem Commit auf Passwörter/persönliche Daten
+  run-tests.sh             Alle PC-Tests auf einmal
+```
+
+## Tests am PC
+
+Braucht nur `gcc`/`g++` (macOS: Xcode Command Line Tools, Linux: `build-essential`):
+
+```sh
+sh tools/run-tests.sh
+```
+
+Das Skript testet die Gas-Logik und den ESP32-Sketch (mit Attrappen für WLAN/Webserver) und prüft, dass die Kopie von `throttle.c/.h` im ESP32-Ordner aktuell ist.
+
+## Grundlage und Dank
+
+- Platinen-Firmware: [RoboDurden/Hoverboard-Firmware-Hack-Gen2.x](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x) (fertige Binaries, Layout-Übersicht) und [RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32) (Quellcode, GPL-3.0)
+- Protokoll `REMOTE_UARTBUS` aus RoboDurdens Firmware, Zusammenfassung in [docs/uartbus-protokoll.md](docs/uartbus-protokoll.md)
+- Für Hauptplatinen mit STM32F103 (eine Platine für beide Motoren) gibt es stattdessen [EmanuelFeru/hoverboard-firmware-hack-FOC](https://github.com/EmanuelFeru/hoverboard-firmware-hack-FOC)
+
+## Mitmachen
+
+Vor jedem Commit `sh tools/check-privacy.sh` laufen lassen (Regeln in [CLAUDE.md](CLAUDE.md): keine Passwörter, keine persönlichen Daten oder Pfade).

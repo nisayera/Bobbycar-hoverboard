@@ -1,0 +1,61 @@
+# 2. Platinen flashen
+
+Ziel: Beide Platinen bekommen RoboDurdens fertige Firmware **"hoverboard 2.1.4 single uartBus"**, die eine als Teilnehmer **#0**, die andere als **#1**. Danach hören beide auf dieselbe serielle Leitung (19200 Baud) und reagieren nur auf ihre eigene Nummer.
+
+## 2.1 Platine erkennen
+
+- Aufdruck **iB-2018-REV1.0** und **36V**, Chip **GD32F130C8T6** (U6), Gate-Treiber FD6287T (U1).
+- Mit dem Foto `Overview/Gen2.1.4.jpg` aus [RoboDurden/Hoverboard-Firmware-Hack-Gen2.x](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x) vergleichen.
+- Passt es nicht: nicht einfach flashen, sondern erst die Pins mit dem Pinfinder bestimmen (siehe [Pin-Tabelle](referenz/pin-tabelle-iB-2018-REV1.0.md)).
+
+**Platinen jetzt markieren** (Klebeband, Edding): **#0** und **#1**. Hier: #0 = Platine mit 4-poligem LED-Kabel und Summerplatz, #1 = Platine mit 3-poligem LED-Kabel. Die Platinen wurden beim Testen schon einmal vertauscht.
+
+## 2.2 Software besorgen
+
+1. **Firmware:** Aus dem Repo [RoboDurden/Hoverboard-Firmware-Hack-Gen2.x](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x), Ordner `BinariesReadyToFlash/`:
+   - `hoverboard 2.1.4 single uartBus #0.bin`
+   - `hoverboard 2.1.4 single uartBus #1.bin`
+   - optional zum ersten Funktionstest: `hoverboard 2.1.4 master Dummy.bin` (Motor dreht langsam vor und zurück)
+2. **OpenOCD:** [xPack OpenOCD](https://github.com/xpack-dev-tools/openocd-xpack/releases) (getestet: 0.12.0-7), entpacken z. B. nach `~/openocd/`.
+3. Optional **STM32CubeProgrammer** zum Entsperren (siehe 2.4).
+
+> **Falle:** STM32CubeProgrammer (2.24.0) kann den GD32 lesen und löschen, aber **nicht beschreiben** ("failed to download Sector[0]"). Zum Schreiben OpenOCD nehmen.
+
+## 2.3 ST-Link anschließen
+
+| ST-Link V2 | Platine |
+|---|---|
+| SWDIO | U6 **Pin 34** (PA13) |
+| SWCLK | U6 **Pin 37** (PA14) |
+| GND | GND der Platine |
+| 3,3 V | **nicht** anschließen |
+
+Pin-Zählung am Chip: Text aufrecht, Pin 1 unten links, gegen den Uhrzeigersinn. Obere Reihe von links: Pin 36, 35, **34**, … – linke Seite von oben: **37**, 38, … (Details: [Pin-Tabelle Abschnitt 2](referenz/pin-tabelle-iB-2018-REV1.0.md#2-orientierung-auf-der-platine-u6)). Am einfachsten dünnen Lackdraht vorsichtig an die Beinchen löten.
+
+**Stromversorgung beim Flashen:** Labornetzteil ca. 30 V, Strombegrenzung ca. 2 A, nicht unter 20 V. Damit die Platine ohne gedrückten Taster an bleibt, den Ein/Aus-Taster (J1) mit einem Jumper überbrücken. Motor-Phasenkabel abziehen oder den Motor festhalten (beim Start zuckt er kurz).
+
+## 2.4 Entsperren (nur falls nötig)
+
+Ab Werk ist der Chip oft auslesegeschützt. Mit STM32CubeProgrammer per ST-Link verbinden (der Chip wird als STM32F10x medium-density, ID 0x410, erkannt), Read-Out-Protection auf Level 0 setzen bzw. Full Chip Erase ausführen. Danach muss der Chip als RDP 0 ohne Schreibschutz erscheinen. Die Originalfirmware ist dann gelöscht.
+
+## 2.5 Flashen mit OpenOCD
+
+Platine #0:
+
+```sh
+~/openocd/xpack-openocd-0.12.0-7/bin/openocd -c "set CPUTAPID 0x2ba01477" \
+  -f interface/stlink.cfg -f target/stm32f1x.cfg \
+  -c "program \"<Pfad>/hoverboard 2.1.4 single uartBus #0.bin\" verify exit 0x08000000"
+```
+
+Erwartet wird **"Verified OK"**. Danach Netzteil aus und wieder an. Für Platine #1 dasselbe mit `… uartBus #1.bin`.
+
+`set CPUTAPID 0x2ba01477` ist nötig, weil der GD32 eine andere ID meldet als ein echter STM32.
+
+## 2.6 Kurztest (optional, ohne ESP32)
+
+Mit einem USB-TTL-Adapter und der [Bridge](../tools/README.md#bridge) lässt sich jede Platine einzeln fahren: Adapter **gekreuzt** an den 4-poligen Stecker "GND TX RX 5V" (Adapter-RXD → Platinen-TX, Adapter-TXD → Platinen-RX, GND → GND, 5 V frei lassen), Bridge starten, "Fahrmodus" einschalten, Gas-Knopf gedrückt halten.
+
+Erwartet (Rad frei, 31 V): Gas ±300 dreht vor/zurück, 0,1-0,2 A; Gas ±1000 ca. 0,3-1,0 A. Die Platine meldet Spannung, Strom und Drehzahl zurück.
+
+Weiter mit [3. Verdrahtung](3-verdrahtung.md).
