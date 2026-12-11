@@ -3,6 +3,7 @@
 > **Wichtigster Befund (11.12.2026): Diese Platine ist RoboDurdens Layout "Gen2.1.4" (früher "2.3").**
 > Referenzfoto `Overview/Gen2.1.4.jpg` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x zeigt genau diese Platine. Pinbelegung: `HoverBoardGigaDevice/Inc/defines/defines_2-1-4.h` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32.
 > Test mit der fertigen Firmware `BinariesReadyToFlash/hoverboard 2.1.4 master Dummy.bin` (per OpenOCD geflasht): **Motor dreht langsam vor und zurück, Hall-Reihenfolge stimmt.**
+> Danach `hoverboard 2.1.4 single uartBus #0.bin` geflasht und per Bridge-Fahrmodus (19200 Baud über den 4-poligen Stecker PB6/PB7) gesteuert: **Gas ±300 vor/zurück funktioniert**, Antwort der Platine ohne CRC-Fehler: 31,0 V, 0,1-0,2 A (Rad frei), Drehzahlwert ca. ±1,37 bei Gas 300.
 
 ### Offizielle Belegung Gen2.1.4 (passt zu allen eigenen Messungen)
 | Funktion | Pin | eigene Messung |

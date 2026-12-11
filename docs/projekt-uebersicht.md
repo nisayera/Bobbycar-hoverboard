@@ -17,7 +17,8 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 ## Zwei mögliche Wege
 
 ### Weg A: jetzige GD32F130-Platinen
-- **11.12.: Platine ist RoboDurdens Layout Gen2.1.4, fertige Firmware läuft (Motor-Dummy-Test erfolgreich).** Details in der Pin-Tabelle.
+- **11.12.: Platine ist RoboDurdens Layout Gen2.1.4, fertige Firmware läuft.** Mit Firmware "single uartBus #0" lässt sich der Motor über die Bridge-Weboberfläche (Gas-Emulation, Totmann-Knopf) vor und zurück fahren.
+- Geplanter Aufbau: beide Platinen mit uartBus-Firmware (#0 und #1) an einer gemeinsamen Datenleitung, ein kleiner Mikrocontroller (z. B. Arduino Nano) liest Gasgriff und Schalter und sendet die Sollwerte; Gas-Logik aus `firmware/throttle` läuft dort.
 - Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2 (per AutoDetect bestätigt), Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
 - Fehlt: Strommessung (Kandidat PA6, wichtig als Schutz), Hall-Reihenfolge, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
 - Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
