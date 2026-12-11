@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ESP32-Simulator fuer den Bobbycar-Controller - laeuft auf dem Mac/PC.
+
+Liefert dieselbe Handy-Seite wie der ESP32 (webpage.h) unter http://localhost:8766 aus und rechnet mit
+derselben Gas-Logik (throttle.c, beim Start mit dem C-Compiler uebersetzt). Gasgriff und Schalter werden
+ueber ein zusaetzliches Simulator-Feld oben auf der Seite eingestellt.
+
+Ohne Hardware (Standard): Motoren, Spannung und Strom werden simuliert.
+Mit --port /dev/cu.usbserial-0001: schickt die Sollwerte per uartBus an die echten Platinen
+  (wie der ESP32 es spaeter tut) und zeigt deren Rueckmeldung. Vorher die Bridge beenden (Port belegt).
+  Totmann: Kommt 0,5 s lang kein Signal von der Simulator-Seite, gilt der Gasgriff als abgezogen -> 0.
+
+Start:  python3 esp32_sim.py               (nur Simulation)
+        python3 esp32_sim.py --port auto   (echte Platinen ueber den USB-Adapter)
+Ende:   Strg+C
+
+Benoetigt: python3 und einen C-Compiler (cc), auf dem Mac aus den Xcode Command Line Tools.
+"""
+
+import argparse
+import ctypes
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_FW = os.path.join(HERE, "..", "..", "firmware")
+
+
+def find(name, *subdirs):
+    for d in (HERE,) + tuple(os.path.join(REPO_FW, s) for s in subdirs):
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return os.path.abspath(p)
+    sys.exit("Datei nicht gefunden: %s (muss neben esp32_sim.py liegen)" % name)
+
+
+# ---------------- Gas-Logik aus throttle.c laden ----------------
+def load_throttle():
+    src_t = find("throttle.c", "esp32-controller", "throttle")
+    src_w = find("sim_wrapper.c")
+    inc = os.path.dirname(find("throttle.h", "esp32-controller", "throttle"))
+    lib = os.path.join(HERE, "libthrottle_sim" + (".dylib" if sys.platform == "darwin" else ".so"))
+    newest = max(os.path.getmtime(src_t), os.path.getmtime(src_w))
+    if not os.path.exists(lib) or os.path.getmtime(lib) < newest:
+        cmd = ["cc", "-shared", "-fPIC", "-O2", "-std=c99", "-I", inc, "-o", lib, src_w, src_t]
+        try:
+            subprocess.check_call(cmd)
+        except (OSError, subprocess.CalledProcessError) as e:
+            sys.exit("C-Compiler fehlgeschlagen (%s). Auf dem Mac: xcode-select --install" % e)
+    L = ctypes.CDLL(lib)
+    L.sim_update.restype = ctypes.c_int
+    L.sim_mode.restype = ctypes.c_int
+    L.sim_shift_speed_max.restype = ctypes.c_int
+    return L
+
+
+def load_page():
+    txt = open(find("webpage.h", "esp32-controller"), encoding="utf-8").read()
+    m = re.search(r'R"HTML\((.*)\)HTML"', txt, re.S)
+    if not m:
+        sys.exit("webpage.h: Seite nicht gefunden")
+    return m.group(1)
+
+
+SIM_PANEL = r"""
+<div class="card" style="border-color:#7a5bd1;background:#1f1a2e" id="simcard">
+ <h2 style="color:#b9a3ff">Simulator (nur am Mac, nicht auf dem ESP32)</h2>
+ <div class="k" id="simhw"></div>
+ <label>Gasgriff-Spannung am Pin: <b id="mvv">418</b> mV</label>
+ <input type="range" id="mv" min="0" max="3300" step="10" value="418">
+ <div class="row">
+  <button onclick="setMv(418)">Losgelassen</button><button onclick="setMv(1260)">Halbgas</button><button onclick="setMv(2100)">Vollgas</button><button onclick="setMv(0)">Kabel ab</button>
+ </div>
+ <label>3-Stufen-Schalter</label>
+ <div class="row"><button id="g0" onclick="setGear(0)">Stufe 1</button><button id="g1" onclick="setGear(1)">Stufe 2</button><button id="g2" onclick="setGear(2)">Stufe 3</button></div>
+ <div class="chk"><input type="checkbox" id="simrev"> Rueckwaerts-Schalter</div>
+</div>
+<script>
+let simGear=1;
+function setMv(v){document.getElementById('mv').value=v;document.getElementById('mvv').textContent=v;}
+function setGear(g){simGear=g;[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==g?'#2f5d8a':'');}
+document.getElementById('mv').addEventListener('input',e=>document.getElementById('mvv').textContent=e.target.value);
+setGear(1);
+setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+ body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:document.getElementById('simrev').checked?1:0})})
+ .then(r=>r.json()).then(d=>{document.getElementById('simhw').textContent=d.hw;}).catch(()=>{});},100);
+</script>
+"""
+
+
+# ---------------- Einstellungen (wie im Sketch) ----------------
+DEFAULTS = {"gear1": 500, "gear2": 750, "gear3": 1000, "reverse": 500, "rampUp": 1500, "rampDown": 800,
+            "deadzone": 50, "idleRaw": 518, "fullRaw": 2606, "invLeft": 0, "invRight": 1, "wifiPass": ""}
+LIMITS = {"gear1": (50, 1000), "gear2": (50, 1000), "gear3": (50, 1000), "reverse": (50, 1000),
+          "rampUp": (200, 10000), "rampDown": (100, 5000), "deadzone": (0, 200)}
+
+
+def clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+
+class Sim:
+    def __init__(self, L, settings_file, link):
+        self.L = L
+        self.file = settings_file
+        self.link = link
+        self.lock = threading.Lock()
+        self.S = dict(DEFAULTS)
+        try:
+            with open(self.file, encoding="utf-8") as f:
+                self.S.update({k: v for k, v in json.load(f).items() if k in DEFAULTS})
+        except (OSError, ValueError):
+            pass
+        self.pending = False
+        self.calib = False
+        self.mv = 418
+        self.gear = 1
+        self.rev = False
+        self.sim_hb = 0.0
+        self.raw = 0
+        self.out = 0
+        self.tele = [{"volt": 0.0, "amp": 0.0, "speed": 0.0, "odom": 0, "t": 0.0} for _ in range(2)]
+        self.vsim = [0.0, 0.0]
+        self.rxbuf = b""
+        self.apply()
+        L.sim_restart()
+
+    def save(self):
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump(self.S, f, indent=1)
+
+    def apply(self):
+        s = self.S
+        self.L.sim_apply(s["gear1"], s["gear2"], s["gear3"], s["reverse"], s["rampUp"], s["rampDown"],
+                         s["deadzone"], s["idleRaw"], s["fullRaw"])
+
+    # ---- Regelschleife 50 Hz ----
+    def loop(self):
+        last = time.time()
+        n = 0
+        while True:
+            time.sleep(0.02)
+            now = time.time()
+            dt = int(min(200, (now - last) * 1000))
+            last = now
+            with self.lock:
+                mv = self.mv if now - self.sim_hb < 0.5 else 0      # Seite weg = Gaskabel ab
+                self.raw = min(4095, int(mv * 4095 / 3300))
+                t0 = self.tele[0]
+                speed_abs = int(abs(t0["speed"]) * 100) if now - t0["t"] < 0.5 else 0
+                if self.pending and self.out == 0 and speed_abs <= self.L.sim_shift_speed_max():
+                    self.apply()
+                    self.pending = False
+                if self.calib:
+                    self.out = 0
+                    self.L.sim_restart()
+                else:
+                    self.out = self.L.sim_update(self.raw, 1 if self.rev else 0, self.gear, speed_abs, dt)
+                sp = [(-self.out if self.S["invLeft"] else self.out), (-self.out if self.S["invRight"] else self.out)]
+            n += 1
+            if self.link is not None:
+                self.read_link()
+                if n % 2 == 0 and self.link.fd is not None:
+                    try:
+                        for sl in (0, 1):
+                            self.link.write(frame(sl, sp[sl]))
+                    except OSError:
+                        pass
+            else:
+                self.simulate(sp, dt / 1000.0)
+
+    def simulate(self, sp, dt):
+        # einfache Motor-Attrappe: Drehzahl folgt dem Sollwert, Spannung sackt unter Last etwas ab
+        for i in (0, 1):
+            target = sp[i] / 1000.0 * 4.5
+            self.vsim[i] += (target - self.vsim[i]) * min(1.0, dt * 2.5)
+            amp = 0.15 + abs(target - self.vsim[i]) * 3.0 + abs(self.vsim[i]) * 0.1
+            self.tele[i] = {"volt": round(38.5 - amp * 0.3, 2), "amp": round(amp, 2), "speed": round(self.vsim[i], 2),
+                            "odom": self.tele[i]["odom"] + int(abs(self.vsim[i]) * 10 * dt), "t": time.time()}
+
+    def read_link(self):
+        pass  # Antworten kommen ueber on_data
+
+    def on_data(self, data):
+        buf = self.rxbuf + data
+        while True:
+            i = buf.find(b"\xcd\xab")
+            if i < 0 or len(buf) - i < 15:
+                buf = buf[i:] if i >= 0 else buf[-1:]
+                break
+            fr = buf[i:i + 15]
+            if crc16(fr[:13]) == fr[13] | (fr[14] << 8):
+                sl = fr[2]
+                if sl <= 1:
+                    spd = int.from_bytes(fr[3:5], "little", signed=True)
+                    volt = int.from_bytes(fr[5:7], "little")
+                    amp = int.from_bytes(fr[7:9], "little", signed=True)
+                    odo = int.from_bytes(fr[9:13], "little", signed=True)
+                    self.tele[sl] = {"volt": volt / 100.0, "amp": amp / 100.0, "speed": spd / 100.0, "odom": odo, "t": time.time()}
+                buf = buf[i + 15:]
+            else:
+                buf = buf[i + 2:]
+        self.rxbuf = buf[-64:]
+
+    # ---- API wie auf dem ESP32 ----
+    def status(self):
+        now = time.time()
+        mode = "KALIBRIEREN" if self.calib else {1: "BEREIT", 2: "FEHLER"}.get(self.L.sim_mode(), "GAS LOSLASSEN")
+
+        def t(i):
+            d = self.tele[i]
+            age = int((now - d["t"]) * 1000) if d["t"] else 999999
+            return {"volt": d["volt"], "amp": d["amp"], "speed": d["speed"], "odom": d["odom"], "age": age}
+        s = {k: v for k, v in self.S.items() if k != "wifiPass"}
+        s["customPass"] = bool(self.S["wifiPass"])
+        return {"mode": mode, "raw": self.raw, "gear": self.gear + 1, "rev": self.rev, "out": self.out,
+                "pending": self.pending, "calib": self.calib, "t0": t(0), "t1": t(1), "settings": s}
+
+    def set_settings(self, a):
+        with self.lock:
+            for k, (lo, hi) in LIMITS.items():
+                if k in a:
+                    try:
+                        self.S[k] = clamp(int(a[k]), lo, hi)
+                    except ValueError:
+                        pass
+            for k in ("invLeft", "invRight"):
+                if k in a:
+                    self.S[k] = 1 if a[k] not in ("0", "") else 0
+            self.save()
+            self.pending = True
+        return {"ok": True, "msg": "gespeichert, wird im Stillstand uebernommen"}
+
+    def do_calib(self, what):
+        with self.lock:
+            if what == "on":
+                self.calib = True
+                return {"ok": True}
+            if what == "off":
+                self.calib = False
+                self.L.sim_restart()
+                return {"ok": True}
+            if not self.calib:
+                return {"ok": False, "msg": "erst Kalibriermodus einschalten"}
+            if what == "idle":
+                if not 150 <= self.raw <= 1500:
+                    return {"ok": False, "msg": "Leerlaufwert unplausibel - Gas wirklich losgelassen und angeschlossen?"}
+                self.S["idleRaw"] = self.raw
+            elif what == "full":
+                if not self.S["idleRaw"] + 400 <= self.raw <= 3600:
+                    return {"ok": False, "msg": "Vollgaswert unplausibel - Gas ganz aufgedreht?"}
+                self.S["fullRaw"] = self.raw
+            else:
+                return {"ok": False, "msg": "unbekannt"}
+            self.save()
+            self.pending = True
+            return {"ok": True, "msg": "uebernommen"}
+
+    def defaults(self):
+        with self.lock:
+            pw = self.S["wifiPass"]
+            self.S = dict(DEFAULTS)
+            self.S["wifiPass"] = pw
+            self.save()
+            self.pending = True
+        return {"ok": True, "msg": "Werkseinstellungen gespeichert"}
+
+    def password(self, p):
+        if p and not 8 <= len(p) <= 32:
+            return {"ok": False, "msg": "Passwort muss 8 bis 32 Zeichen haben (leer = Start-Passwort)"}
+        with self.lock:
+            self.S["wifiPass"] = p
+            self.save()
+        return {"ok": True, "msg": "gespeichert (im Simulator ohne Wirkung)"}
+
+
+def crc16(data):
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def frame(slave, speed):
+    speed = max(-1000, min(1000, int(speed)))
+    body = bytes([0x2F, 0, slave]) + speed.to_bytes(2, "little", signed=True) + bytes([32])
+    c = crc16(body)
+    return body + bytes([c & 0xFF, c >> 8])
+
+
+def make_handler(sim, page):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype):
+            b = body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b)
+
+        def _json(self, obj):
+            self._send(200, json.dumps(obj), "application/json")
+
+        def do_GET(self):
+            p = urlparse(self.path).path
+            if p == "/":
+                self._send(200, page, "text/html; charset=utf-8")
+            elif p == "/api/status":
+                self._json(sim.status())
+            else:
+                self._send(404, "nicht gefunden", "text/plain")
+
+        def do_POST(self):
+            # wie beim ESP32: Formulardaten; fremde Seiten koennen per CORS nichts lesen, aber senden -
+            # deshalb nur Anfragen ohne fremden Origin annehmen
+            origin = self.headers.get("Origin")
+            if origin and not re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", origin):
+                return self._send(403, "verboten", "text/plain")
+            n = int(self.headers.get("Content-Length", "0") or 0)
+            a = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
+            p = urlparse(self.path).path
+            if p == "/api/settings":
+                return self._json(sim.set_settings(a))
+            if p == "/api/calib":
+                return self._json(sim.do_calib(a.get("what", "")))
+            if p == "/api/defaults":
+                return self._json(sim.defaults())
+            if p == "/api/password":
+                return self._json(sim.password(a.get("pass", "")))
+            if p == "/api/sim":
+                with sim.lock:
+                    try:
+                        sim.mv = clamp(int(a.get("mv", 418)), 0, 3300)
+                        sim.gear = clamp(int(a.get("gear", 1)), 0, 2)
+                    except ValueError:
+                        pass
+                    sim.rev = a.get("rev") == "1"
+                    sim.sim_hb = time.time()
+                if sim.link is None:
+                    hw = "Modus: reine Simulation (keine Hardware)"
+                else:
+                    hw = "Modus: ECHTE PLATINEN ueber %s (%s)" % (sim.link.path or "?", "verbunden" if sim.link.fd is not None else "nicht verbunden")
+                return self._json({"ok": True, "hw": hw})
+            self._send(404, "nicht gefunden", "text/plain")
+    return H
+
+
+def main():
+    ap = argparse.ArgumentParser(description="ESP32-Simulator (Handy-Seite + Gas-Logik) fuer den Mac")
+    ap.add_argument("--port", help="'auto' oder z. B. /dev/cu.usbserial-0001: echte Platinen ansteuern")
+    ap.add_argument("--http-port", type=int, default=8766)
+    ap.add_argument("--no-browser", action="store_true")
+    a = ap.parse_args()
+
+    L = load_throttle()
+    L.sim_init()
+    page = load_page().replace("</body>", SIM_PANEL + "</body>", 1)
+    # Simulator-Feld nach oben schieben (direkt unter die Ueberschrift)
+    page = page.replace('<div class="card">', '<div id="simslot"></div><div class="card">', 1)
+    page = page.replace("</body>", "<script>document.getElementById('simslot').appendChild(document.getElementById('simcard'));</script></body>", 1)
+
+    link = None
+    if a.port:
+        print("ACHTUNG: echte Platinen werden angesteuert. Raeder frei, Achsen fest, Hand am Netzteil.")
+        if input("Weiter? (ja/nein) ").strip().lower() != "ja":
+            sys.exit("abgebrochen")
+        sys.path.insert(0, HERE)
+        sys.path.insert(0, os.path.join(HERE, "..", "bridge"))
+        try:
+            from bridge import SerialLink
+        except ImportError:
+            sys.exit("bridge.py nicht gefunden (muss neben esp32_sim.py oder in tools/bridge liegen)")
+        sim_holder = {}
+        link = SerialLink(None if a.port == "auto" else a.port, 19200,
+                          lambda d: sim_holder["sim"].on_data(d), lambda k, t: print(k, t))
+    settings_file = os.path.join(HERE, "sim_settings.json")
+    sim = Sim(L, settings_file, link)
+    if link is not None:
+        sim_holder["sim"] = sim
+        threading.Thread(target=link.run, daemon=True).start()
+    threading.Thread(target=sim.loop, daemon=True).start()
+
+    def _term(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, _term)      # auch beim Beenden von aussen zum Schluss 0 senden
+    httpd = ThreadingHTTPServer(("127.0.0.1", a.http_port), make_handler(sim, page))
+    url = "http://localhost:%d" % a.http_port
+    print("\n  ESP32-Simulator laeuft:  %s\n  Modus: %s\n  Beenden: Strg+C\n" %
+          (url, "echte Platinen" if link else "reine Simulation"))
+    if not a.no_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nSimulator beendet.")
+    finally:
+        if link is not None:
+            # zum Schluss sicherheitshalber 0 senden
+            try:
+                for _ in range(5):
+                    for sl in (0, 1):
+                        link.write(frame(sl, 0))
+                    time.sleep(0.02)
+            except OSError:
+                pass
+            link.stop = True
+            link.close()
+
+
+if __name__ == "__main__":
+    main()

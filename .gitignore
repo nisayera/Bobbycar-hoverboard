@@ -8,3 +8,6 @@ tools/bridge/claude_message.txt
 firmware/throttle/test_throttle
 *.o
 .DS_Store
+# ESP32-Simulator
+tools/esp32-sim/libthrottle_sim.*
+tools/esp32-sim/sim_settings.json

@@ -11,6 +11,7 @@ Umbau eines Bobbycars (oder einer fahrenden Bierkiste) mit zwei Hoverboard-Naben
 | `firmware/throttle/` | Gas-Logik in C: Filter, Totzone, Rampen, Fahrstufen, Rückwärts, Notabschaltung bei Signalverlust, mit Tests |
 | `CLAUDE.md` | Regeln: keine Geheimnisse, keine persönlichen Daten |
 | `firmware/esp32-controller/` | ESP32-Sketch: Gasgriff + Schalter -> beide Platinen per uartBus, mit PC-Test |
+| `tools/esp32-sim/` | Simulator der ESP32-Handy-Seite am Mac (gleiche Gas-Logik, optional echte Platinen über USB-Adapter) |
 | `tools/bridge/` | Bridge für den USB-TTL-Adapter: Weboberfläche im Browser plus Datei-Schnittstelle (für Claude) |
 
 ## Gas-Logik testen (am PC)
