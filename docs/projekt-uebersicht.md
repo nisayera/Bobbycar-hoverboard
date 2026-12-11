@@ -17,6 +17,7 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 ## Zwei mögliche Wege
 
 ### Weg A: jetzige GD32F130-Platinen
+- **11.12.: Platine ist RoboDurdens Layout Gen2.1.4, fertige Firmware läuft (Motor-Dummy-Test erfolgreich).** Details in der Pin-Tabelle.
 - Bekannt: Motorendstufe (6 Pins), Hall-Pins PA0-PA2 (per AutoDetect bestätigt), Batteriespannung PA5, Selbsthaltung PA3, Taster PA4 (Pull-up), LED-Board PA15/PB3/PB4, Flashen per OpenOCD, serielle Verbindung (Pinfinder PB6/PB7).
 - Fehlt: Strommessung (Kandidat PA6, wichtig als Schutz), Hall-Reihenfolge, 4 freie Pins für Gas und Schalter (müssen per Lackdraht direkt am Chip abgegriffen werden).
 - Werkzeug: Pinfinder/AutoDetect von RoboDurden über die serielle Verbindung, gesteuert mit der Bridge (`tools/bridge`).
@@ -29,7 +30,10 @@ Stand: 11.12.2026 (nach AutoDetect-Sitzung). Für alle, die neu einsteigen. Deta
 - Kandidat: Kleinanzeigen-Angebot (neu, ca. 25 € VB), Fotos zeigen STM32F103RCT6, Platine "G2 20160617". Noch nicht gekauft, offen: Seitenplatinen-Stecker, Spannung.
 - Vor dem Kauf: Foto vom Chip, beide Motoranschlüsse sichtbar, Stecker fotografieren lassen. Nach dem Kauf: Pinbelegung an wenigen Stellen mit dem Multimeter prüfen, Chip evtl. entsperren.
 
-### Empfehlung (Stand 11.12.)
+### Empfehlung (Stand 11.12., nachts)
+Weg A ist jetzt deutlich einfacher als gedacht: Firmware-Basis Gen2.1.4 vorhanden und getestet. Offen ist vor allem, wie der Gasgriff angeschlossen wird (alle ADC-Pins belegt).
+
+### Frühere Empfehlung
 Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Offen an Weg A: Hall-Reihenfolge (HallOrder scheiterte, später per Firmware ausprobieren) und Strommessung (Kandidat PA6). Weg B ist weniger Messarbeit.
 
 ## Sicherheit beim Arbeiten

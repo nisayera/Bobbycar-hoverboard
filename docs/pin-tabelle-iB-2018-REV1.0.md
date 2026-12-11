@@ -1,5 +1,26 @@
 # Hoverboard-Controller iB-2018-REV1.0 (GD32F130C8T6, FD6287T): Messungen, Pins, Erkenntnisse
 
+> **Wichtigster Befund (11.12.2026): Diese Platine ist RoboDurdens Layout "Gen2.1.4" (früher "2.3").**
+> Referenzfoto `Overview/Gen2.1.4.jpg` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x zeigt genau diese Platine. Pinbelegung: `HoverBoardGigaDevice/Inc/defines/defines_2-1-4.h` im Repo RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32.
+> Test mit der fertigen Firmware `BinariesReadyToFlash/hoverboard 2.1.4 master Dummy.bin` (per OpenOCD geflasht): **Motor dreht langsam vor und zurück, Hall-Reihenfolge stimmt.**
+
+### Offizielle Belegung Gen2.1.4 (passt zu allen eigenen Messungen)
+| Funktion | Pin | eigene Messung |
+|---|---|---|
+| HALL_A / HALL_B / HALL_C | PA0 / PA1 / PA2 | bestätigt (Durchgang, AutoDetect, Dummy-Test) |
+| PHASE_A / PHASE_B / PHASE_C (Phasenstrom-Messung) | PA7 / PB0 / PB1 | reagierten in der Hold-Stufe; **nicht frei** |
+| LED_RED / LED_ORANGE / LED_GREEN | PB4 / PA15 / PB3 | LED-Board-Pins PA15/PB3/PB4 bestätigt (Farben laut RoboDurden evtl. vertauscht) |
+| UPPER_LED / LOWER_LED | PC13 / PB5 | nicht gefunden (evtl. nicht bestückt) |
+| BUZZER | PA11 | kein Summer bestückt |
+| VBATT | PA5 (ADC_BATTERY_VOLT 0.025392524927) | bestätigt |
+| CURRENT_DC | PA6 (MOTOR_AMP_CONV_DC_AMP 0.0201465201465) | Kandidat bestätigt |
+| SELF_HOLD | PA3 | bestätigt |
+| BUTTON_PU | PA4 | bestätigt |
+| BLDC GH/GL, BH/BL, YH/YL | PA10/PB15, PA9/PB14, PA8/PB13 | bestätigt (Durchgang) |
+| USART0 TX/RX | PB6 / PB7 (4-poliger Stecker "GND TX RX 5V") | bestätigt (Pinfinder-Verbindung) |
+
+**Folge für den Gasgriff:** Alle ADC-fähigen Pins des GD32F130 (PA0-PA7, PB0, PB1) sind belegt. `REMOTE_ADC` der Firmware nutzt PA2/PA3, PA2 ist hier aber HALL_C. Der Gas-Eingang muss anders gelöst werden (offen).
+
 Stand: 11.12.2026. Ziel dieses Dokuments: Man soll in Jahren mit dieser Platine weiterarbeiten können, ohne Messungen zu wiederholen. Gemessene Fakten sind getrennt von Vermutungen. "OFFEN" = noch nicht bekannt.
 
 ## 1. Platine im Überblick
