@@ -5,7 +5,7 @@ void throttle_default_config(throttle_config_t *c)
 {
     c->adc_fault_low      = 310;   /* ca. 0,25 V am Pin = 0,5 V am Gas */
     c->adc_fault_high     = 3000;  /* ca. 2,4 V am Pin = 4,8 V am Gas  */
-    c->adc_idle_nom       = 496;   /* 0,4 V am Pin = 0,8 V am Gas      */
+    c->adc_idle_nom       = 518;   /* gemessen 0,835 V am Gas = 0,42 V am Pin */
     c->adc_full           = 2606;  /* 2,1 V am Pin = 4,2 V am Gas      */
     c->idle_window        = 250;
     c->deadzone_permille  = 50;

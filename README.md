@@ -10,6 +10,7 @@ Umbau eines Bobbycars (oder einer fahrenden Bierkiste) mit zwei Hoverboard-Naben
 | `docs/pin-tabelle-iB-2018-REV1.0.md` | Alle Messungen, Pins, Flash-Methode und Erkenntnisse zur Platine iB-2018-REV1.0 (GD32F130C8T6) |
 | `firmware/throttle/` | Gas-Logik in C: Filter, Totzone, Rampen, Fahrstufen, Rückwärts, Notabschaltung bei Signalverlust, mit Tests |
 | `CLAUDE.md` | Regeln: keine Geheimnisse, keine persönlichen Daten |
+| `firmware/esp32-controller/` | ESP32-Sketch: Gasgriff + Schalter -> beide Platinen per uartBus, mit PC-Test |
 | `tools/bridge/` | Bridge für den USB-TTL-Adapter: Weboberfläche im Browser plus Datei-Schnittstelle (für Claude) |
 
 ## Gas-Logik testen (am PC)

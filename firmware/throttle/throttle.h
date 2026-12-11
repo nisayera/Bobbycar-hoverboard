@@ -19,6 +19,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
     uint16_t adc_fault_low;      /* darunter: Signal verloren (Kabel ab, 5 V weg) */
     uint16_t adc_fault_high;     /* darueber: Signal verloren (Kurzschluss)       */
@@ -60,5 +64,9 @@ void throttle_init(throttle_state_t *s, const throttle_config_t *c);
 
 int16_t throttle_update(throttle_state_t *s, uint16_t adc_raw, bool reverse_sw,
                         uint8_t gear_sw, uint16_t speed_abs, uint16_t dt_ms);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
