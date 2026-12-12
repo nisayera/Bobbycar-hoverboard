@@ -61,6 +61,14 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Sensor weg bei eingeschalteter Kontrolle → sanft auf 40 % statt weiter mit voller Leistung.
 - Am PC getestet (Logik, Sketch mit Sensor-Attrappe, Simulator). Am echten Fahrzeug noch offen.
 
+## Wheelie halten (12.12.)
+- Wunsch: Wheelie nicht nur verhindern, sondern halten (wie bei manchen E-Motorrädern).
+- Umsetzung: Modus "Halten", PID-Regler auf Zielwinkel (bis 60°). Das Gas bleibt Obergrenze, loslassen = Front runter. Überschlag-Schutz ab Ziel + 8°.
+- Gelernt am Pendel-Modell: Integral nur nahe am Ziel, sonst lädt es sich beim Hochziehen auf und die Front schießt drüber. Nahe am Kipppunkt hilft ohne Bremse nichts mehr.
+- Bremsen ist optional (Standard 0), weil Rückspeisung das Akku-BMS abschalten kann.
+- Beim Verhindern pendelte sich mit Dauer-Vollgas ein kleiner Dauer-Wheelie ein → Begrenzung sinkt jetzt weiter, solange die Front über der Schwelle ist.
+- Startwerte P/I/D aus dem Modell, am Fahrzeug einstellen.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.

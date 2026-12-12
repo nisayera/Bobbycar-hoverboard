@@ -11,8 +11,10 @@
  * Seite: http://192.168.4.1  - Anzeige (Spannung, Strom, Geschwindigkeit, Gas, Stufe) und Einstellungen.
  * Einstellungen werden im ESP32 gespeichert und nur im Stillstand uebernommen. Fahren uebers Handy gibt es nicht.
  *
- * Wheelie-Kontrolle (optional): Lagesensor MPU-6050 (GY-521) misst die Neigung. Hebt die Front beim
- * Gasgeben ab, wird vorwaerts Leistung weggenommen (wheelie.c). Ab Werk AUS, auf der Seite einschalten.
+ * Wheelie-Kontrolle (optional): Lagesensor MPU-6050 (GY-521) misst die Neigung (wheelie.c). Ab Werk AUS.
+ *   Modus "Verhindern": hebt die Front beim Gasgeben ab, wird vorwaerts Leistung weggenommen.
+ *   Modus "Halten":     Front mit Gas hochziehen, der ESP32 haelt sie auf dem Zielwinkel. Das Gas bleibt
+ *                       die Obergrenze - loslassen = Front kommt runter.
  *
  * Arduino IDE: Board "ESP32 Dev Module" (Paket esp32 von Espressif). Im selben Ordner muessen liegen:
  * throttle.h, throttle.c (Kopie aus firmware/throttle), wheelie.h, wheelie.c (Kopie aus firmware/wheelie)
@@ -47,6 +49,7 @@
 #include <WebServer.h>
 #include <Preferences.h>
 #include <Wire.h>
+#include <stddef.h>
 #include "throttle.h"
 #include "wheelie.h"
 #include "webpage.h"
@@ -69,7 +72,7 @@
 #define DEBUG_EVERY_MS    500
 #define WSTATE_NORMAL     32
 #define WIFI_SSID         "Bobbycar"
-#define SETTINGS_VERSION  2
+#define SETTINGS_VERSION  3
 
 // ---------------- Einstellungen (im ESP32 gespeichert) ----------------
 struct Settings {
@@ -91,7 +94,23 @@ struct Settings {
   uint16_t whFull;       // Zehntel Grad: hier vorwaerts 0
   uint16_t whRecover;    // ms: Freigabe nach dem Aufsetzen
   int16_t  whOffset;     // Hundertstel Grad: Nullpunkt (waagerecht)
+  // ab Version 3: Modus Halten
+  uint8_t  whMode;       // 0 = Verhindern, 1 = Halten
+  uint8_t  whPad;
+  uint16_t whTarget;     // Zehntel Grad: Zielwinkel beim Halten
+  uint16_t whKp;         // Promille pro Grad
+  uint16_t whKi;         // Promille pro Grad und Sekunde
+  uint16_t whKd;         // Promille pro Grad/s
+  uint16_t whBrake;      // Promille: so viel darf beim Ueberziehen gebremst werden (0 = nie)
 };
+
+// Aufbau der Version 2 (= Anfang von Version 3)
+struct SettingsV2 {
+  uint16_t version; uint16_t gear[3]; uint16_t reverse, rampUp, rampDown, deadzone, idleRaw, fullRaw;
+  uint8_t invLeft, invRight; char wifiPass[33];
+  uint8_t whOn, whAxis; uint16_t whStart, whFull, whRecover; int16_t whOffset;
+};
+static_assert(offsetof(Settings, whMode) == sizeof(SettingsV2), "Version 2 muss der Anfang von Version 3 sein");
 
 // Aufbau der Version 1 (zum Uebernehmen alter Einstellungen nach dem Update)
 struct SettingsV1 {
@@ -116,6 +135,8 @@ static void defaultSettings(Settings &s)
   s.whOn = 0; s.whAxis = 0;
   s.whStart = 40; s.whFull = 120; s.whRecover = 800;
   s.whOffset = 0;
+  s.whMode = 0; s.whTarget = 150;
+  s.whKp = 60; s.whKi = 60; s.whKd = 12; s.whBrake = 0;
 }
 
 static uint16_t clampU(long v, long lo, long hi) { return (uint16_t)(v < lo ? lo : (v > hi ? hi : v)); }
@@ -138,6 +159,13 @@ static void sanitize(Settings &s)
   s.whFull    = clampU(s.whFull, s.whStart + 20, 450);
   s.whRecover = clampU(s.whRecover, 100, 5000);
   s.whOffset  = (int16_t)(s.whOffset < -3000 ? -3000 : (s.whOffset > 3000 ? 3000 : s.whOffset));
+  s.whMode    = s.whMode ? 1 : 0;
+  s.whPad     = 0;
+  s.whTarget  = clampU(s.whTarget, 50, 600);
+  s.whKp      = clampU(s.whKp, 0, 300);
+  s.whKi      = clampU(s.whKi, 0, 300);
+  s.whKd      = clampU(s.whKd, 0, 100);
+  s.whBrake   = clampU(s.whBrake, 0, 300);
 }
 
 static void loadSettings()
@@ -148,6 +176,13 @@ static void loadSettings()
     Settings t;
     prefs.getBytes("cfg", &t, sizeof t);
     if (t.version == SETTINGS_VERSION) S = t;
+  } else if (prefs.getBytesLength("cfg") == sizeof(SettingsV2)) {
+    SettingsV2 o;                                  // Update von Version 2: alles uebernehmen, Halten ab Werk
+    prefs.getBytes("cfg", &o, sizeof o);
+    if (o.version == 2) {
+      memcpy(&S, &o, sizeof o);
+      S.version = SETTINGS_VERSION;
+    }
   } else if (prefs.getBytesLength("cfg") == sizeof(SettingsV1)) {
     SettingsV1 o;                                  // Update von Version 1: alles uebernehmen, Wheelie ab Werk
     prefs.getBytes("cfg", &o, sizeof o);
@@ -195,6 +230,13 @@ static void settingsToWheelie(wheelie_config_t &c)
   c.start_deg  = S.whStart / 10.0f;
   c.full_deg   = S.whFull / 10.0f;
   c.recover_ms = S.whRecover;
+  c.mode       = S.whMode;
+  c.target_deg = S.whTarget / 10.0f;
+  c.kp         = S.whKp;
+  c.ki         = S.whKi;
+  c.kd         = S.whKd;
+  c.brake_permille = S.whBrake;
+  if (c.mode == WH_MODE_HOLD && c.start_deg > c.target_deg - 2.0f) c.start_deg = c.target_deg - 2.0f;
 }
 
 // MPU-6050 direkt ueber I2C (keine Bibliothek noetig)
@@ -346,14 +388,16 @@ static void sendJson(const String &s) { server.sendHeader("Cache-Control", "no-s
 
 static String settingsJson()
 {
-  char b[500];
+  char b[700];
   snprintf(b, sizeof b,
            "{\"gear1\":%u,\"gear2\":%u,\"gear3\":%u,\"reverse\":%u,\"rampUp\":%u,\"rampDown\":%u,"
            "\"deadzone\":%u,\"idleRaw\":%u,\"fullRaw\":%u,\"invLeft\":%u,\"invRight\":%u,\"customPass\":%s,"
-           "\"whOn\":%u,\"whAxis\":%u,\"whStart\":%u,\"whFull\":%u,\"whRecover\":%u,\"whOffset\":%d}",
+           "\"whOn\":%u,\"whAxis\":%u,\"whStart\":%u,\"whFull\":%u,\"whRecover\":%u,\"whOffset\":%d,"
+           "\"whMode\":%u,\"whTarget\":%u,\"whKp\":%u,\"whKi\":%u,\"whKd\":%u,\"whBrake\":%u}",
            S.gear[0], S.gear[1], S.gear[2], S.reverse, S.rampUp, S.rampDown, S.deadzone,
            S.idleRaw, S.fullRaw, S.invLeft, S.invRight, S.wifiPass[0] ? "true" : "false",
-           S.whOn, S.whAxis, S.whStart, S.whFull, S.whRecover, S.whOffset);
+           S.whOn, S.whAxis, S.whStart, S.whFull, S.whRecover, S.whOffset,
+           S.whMode, S.whTarget, S.whKp, S.whKi, S.whKd, S.whBrake);
   return String(b);
 }
 
@@ -395,6 +439,12 @@ static void handleSettings()
   t.whStart   = clampU(argL("whStart", t.whStart), 10, 300);
   t.whFull    = clampU(argL("whFull", t.whFull), 30, 450);
   t.whRecover = clampU(argL("whRecover", t.whRecover), 100, 5000);
+  t.whMode    = argL("whMode", t.whMode) ? 1 : 0;
+  t.whTarget  = clampU(argL("whTarget", t.whTarget), 50, 600);
+  t.whKp      = clampU(argL("whKp", t.whKp), 0, 300);
+  t.whKi      = clampU(argL("whKi", t.whKi), 0, 300);
+  t.whKd      = clampU(argL("whKd", t.whKd), 0, 100);
+  t.whBrake   = clampU(argL("whBrake", t.whBrake), 0, 300);
   sanitize(t);
   S = t;
   saveSettings();

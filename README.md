@@ -8,7 +8,7 @@ Ein Bobbycar (oder eine fahrende Bierkiste) mit zwei Hoverboard-Nabenmotoren. Di
                           └── WLAN "Bobbycar" ──► Handy-Seite (Anzeige + Einstellungen)
 ```
 
-Optional verhindert eine **Wheelie-Kontrolle** mit Lagesensor MPU-6050, dass die Front beim Gasgeben abhebt.
+Optional gibt es eine **Wheelie-Kontrolle** mit Lagesensor MPU-6050: Sie verhindert, dass die Front beim Gasgeben abhebt, oder hält einen Wheelie auf einem einstellbaren Winkel.
 
 > ⚠️ **Sicherheit:** Hoverboard-Motoren haben viel Drehmoment, Akkus liefern hohe Ströme. Erste Tests immer mit aufgebocktem Fahrzeug bzw. festgelegtem Motor und einem **Labornetzteil mit ca. 2 A Strombegrenzung**. Not-Aus ist das Netzteil. Ein Bobbycar mit diesem Antrieb braucht eine **mechanische Bremse**. Nachbau auf eigene Gefahr.
 
@@ -20,7 +20,7 @@ Optional verhindert eine **Wheelie-Kontrolle** mit Lagesensor MPU-6050, dass die
 | Fertige Firmware `uartBus #0/#1` geflasht, beide Motoren gemeinsam am Netzteil gefahren | ✅ |
 | Gas-Logik (Filter, Totzone, Rampen, Stufen, Notabschaltung) | ✅ am PC getestet (23 Tests) |
 | ESP32-Sketch mit Handy-Seite | ✅ am PC getestet (Attrappen), Simulator steuert echte Platinen |
-| Wheelie-Kontrolle (Lagesensor MPU-6050) | ✅ am PC getestet (Logik + Sketch mit Sensor-Attrappe), ⏳ am echten Fahrzeug ungetestet |
+| Wheelie-Kontrolle (Lagesensor MPU-6050): Verhindern + Halten | ✅ am PC getestet (Logik mit Physik-Modell, Sketch mit Sensor-Attrappe), ⏳ am echten Fahrzeug ungetestet |
 | Mechanik (Rahmen, Lenkung, Bremse), Akku im Fahrzeug | ⏳ offen |
 
 ## Nachbau-Anleitung
@@ -32,7 +32,7 @@ Der Reihe nach durcharbeiten:
 3. [Verdrahtung](docs/3-verdrahtung.md) – Gasgriff, Schalter, ESP32, Platinen, Stromversorgung
 4. [ESP32 einrichten](docs/4-esp32-einrichten.md) – Sketch hochladen, WLAN, Handy-Seite
 5. [Inbetriebnahme](docs/5-inbetriebnahme.md) – erster Test, Gasgriff kalibrieren, Motorrichtung, Fehlersuche
-6. [Wheelie-Kontrolle](docs/6-wheelie-kontrolle.md) – optional: Lagesensor anschließen und einrichten
+6. [Wheelie-Kontrolle](docs/6-wheelie-kontrolle.md) – optional: Lagesensor anschließen, Wheelie verhindern oder halten
 
 Ohne Hardware ausprobieren: [ESP32-Simulator](tools/README.md#esp32-simulator) zeigt die Handy-Seite am PC.
 
