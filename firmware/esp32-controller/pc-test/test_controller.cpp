@@ -1,7 +1,9 @@
 // PC-Test fuer esp32-controller.ino (Gas-Logik, uartBus-Frames, Rueckmeldung, Einstellseite)
 #include "Arduino.h"
+#include "Wire.h"
 uint32_t g_ms=0; int g_mv=418; int g_pins[64]; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
 std::map<std::string,std::vector<uint8_t>> Preferences::store;
+bool g_imu_present=true; float g_imu_pitch=0, g_imu_rate=0; TwoWire Wire;
 #include "../esp32-controller.ino"
 int lastSpeed[2]={0,0}; int frames=0, bad=0;
 void decode(){auto&v=Serial2.tx; for(size_t i=0;i+8<=v.size();i+=8){ if(v[i]!='/'||v[i+1]!=0){bad++;continue;}
@@ -9,7 +11,8 @@ void decode(){auto&v=Serial2.tx; for(size_t i=0;i+8<=v.size();i+=8){ if(v[i]!='/
 void run(int ms){for(int t=0;t<ms;t++){g_ms++; loop(); decode();}}
 void reply(int16_t spd){uint8_t f[15]={0xCD,0xAB,0,(uint8_t)spd,(uint8_t)(spd>>8),0x1C,0x0C,10,0,1,0,0,0};uint16_t c=crc16(f,13);f[13]=c;f[14]=c>>8;for(auto b:f)Serial2.rx.push_back(b);}
 int fails=0; void chk(bool c,const char*m){printf("%s %s\n",c?"ok:  ":"FAIL:",m); if(!c)fails++;}
-int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; Serial.quiet=true; setup();
+int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 Grad schief eingebaut
+ Serial.quiet=true; setup();
  chk(WiFi.ssid=="Bobbycar" && WiFi.pass=="bobby-A1B2C3","WLAN Bobbycar mit Start-Passwort aus Chip-Nummer");
  g_mv=2100; run(2000); chk(lastSpeed[0]==0&&lastSpeed[1]==0,"Start mit Vollgas: gesperrt");
  g_mv=418; run(1000); g_mv=2100; run(3000); chk(lastSpeed[0]==750&&lastSpeed[1]==-750,"Stufe 2: #0=+750, #1=-750 (umgekehrt)");
@@ -45,6 +48,32 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; Serial.quiet=true; setup();
  // Neustart: Einstellungen bleiben
  Settings old=S; loadSettings(); chk(memcmp(&old,&S,sizeof S)==0,"Einstellungen ueberleben Neustart");
  server.call(HTTP_POST,"/api/defaults"); chk(S.gear[2]==1000 && strcmp(S.wifiPass,"DUMMY-testwert")==0,"Werkseinstellungen, Passwort bleibt");
+ // Wheelie-Kontrolle
+ g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);}
+ chk(!S.whOn && wst.status==WH_OFF,"Wheelie-Kontrolle ab Werk aus");
+ st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"wh\":{\"st\":\"AUS\",\"imu\":true")!=std::string::npos,"Status zeigt Wheelie AUS, Sensor ok");
+ g_imu_pitch=3.0f; for(int i=0;i<200;i++){reply(0);run(25);}
+ r=server.call(HTTP_POST,"/api/level"); chk(r.find("true")!=std::string::npos && S.whOffset>=280 && S.whOffset<=320,"Waagerecht gespeichert (Sensor 3 Grad schief)");
+ server.call(HTTP_POST,"/api/settings",{{"whOn","1"},{"whStart","50"},{"whFull","150"}}); for(int i=0;i<40;i++){reply(0);run(25);}
+ chk(S.whOn && !pendingApply && wst.status==WH_READY,"eingeschaltet und im Stillstand uebernommen");
+ g_mv=2100; for(int i=0;i<160;i++){reply(300);run(25);} chk(lastSpeed[0]==1000,"eben: volle Leistung");
+ g_imu_rate=40; for(int i=0;i<10;i++){g_imu_pitch+=1.0f;reply(300);run(25);}   // Front hebt auf 13 Grad (10 Grad ueber Nullpunkt)
+ chk(lastSpeed[0]<300 && lastSpeed[1]==-lastSpeed[0],"Front hoch: Leistung auf beiden Motoren reduziert");
+ st=server.call(HTTP_GET,"/api/status"); chk(st.find("GREIFT")!=std::string::npos,"Status zeigt GREIFT");
+ g_imu_rate=-40; for(int i=0;i<10;i++){g_imu_pitch-=1.0f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<60;i++){reply(300);run(25);}
+ chk(lastSpeed[0]==1000,"Front unten: wieder volle Leistung");
+ r=server.call(HTTP_POST,"/api/level"); chk(r.find("Stillstand")!=std::string::npos,"Waagerecht setzen waehrend der Fahrt abgelehnt");
+ g_imu_present=false; for(int i=0;i<80;i++){reply(300);run(25);} chk(lastSpeed[0]==400,"Sensor abgezogen: auf 40 % begrenzt");
+ g_imu_present=true; for(int i=0;i<120;i++){reply(300);run(25);} chk(lastSpeed[0]==1000,"Sensor wieder dran: automatisch gefunden");
+ g_imu_pitch=80; for(int i=0;i<200;i++){reply(300);run(25);} chk(lastSpeed[0]==0,"umgekippt: 0");
+ g_imu_pitch=3; g_mv=418; for(int i=0;i<400;i++){reply(0);run(25);}
+ server.call(HTTP_POST,"/api/settings",{{"whOn","0"}}); for(int i=0;i<40;i++){reply(0);run(25);}
+ chk(wst.status==WH_OFF,"wieder ausgeschaltet");
+ // Update von Version 1: alte Einstellungen bleiben
+ { SettingsV1 o; memset(&o,0,sizeof o); o.version=1; o.gear[0]=111; o.gear[1]=222; o.gear[2]=333; o.reverse=444; o.rampUp=1500; o.rampDown=800;
+   o.deadzone=60; o.idleRaw=520; o.fullRaw=2600; o.invRight=1; strcpy(o.wifiPass,"DUMMY-testwert");
+   Preferences::store["cfg"].assign((uint8_t*)&o,(uint8_t*)&o+sizeof o); loadSettings();
+   chk(S.version==2 && S.gear[2]==333 && S.deadzone==60 && strcmp(S.wifiPass,"DUMMY-testwert")==0 && S.whOn==0 && S.whFull==120,"Einstellungen von Version 1 uebernommen"); }
  chk(bad==0&&frames>100,"alle Frames gueltig (CRC)");
  std::string page=server.call(HTTP_GET,"/"); f=fopen("/tmp/page.html","w");fputs(page.c_str(),f);fclose(f);
  printf("Frames %d, Fehler %d\n%s\n",frames,bad,fails?"FEHLGESCHLAGEN":"ALLE TESTS BESTANDEN"); return fails;}

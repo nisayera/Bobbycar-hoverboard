@@ -11,8 +11,12 @@
  * Seite: http://192.168.4.1  - Anzeige (Spannung, Strom, Geschwindigkeit, Gas, Stufe) und Einstellungen.
  * Einstellungen werden im ESP32 gespeichert und nur im Stillstand uebernommen. Fahren uebers Handy gibt es nicht.
  *
+ * Wheelie-Kontrolle (optional): Lagesensor MPU-6050 (GY-521) misst die Neigung. Hebt die Front beim
+ * Gasgeben ab, wird vorwaerts Leistung weggenommen (wheelie.c). Ab Werk AUS, auf der Seite einschalten.
+ *
  * Arduino IDE: Board "ESP32 Dev Module" (Paket esp32 von Espressif). Im selben Ordner muessen liegen:
- * throttle.h, throttle.c (Kopie aus firmware/throttle) und webpage.h.
+ * throttle.h, throttle.c (Kopie aus firmware/throttle), wheelie.h, wheelie.c (Kopie aus firmware/wheelie)
+ * und webpage.h. Keine zusaetzlichen Bibliotheken noetig.
  *
  * Verdrahtung (ESP32 DevKit, unten anpassbar):
  *   Gasgriff rot (+5 V)   -> 5V/VIN des ESP32
@@ -24,6 +28,9 @@
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
+ *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO32, SCL -> GPIO33
+ *     (AD0 offen oder GND = Adresse 0x68). Flach und fest am Rahmen, Bauteilseite oben; welche Achse
+ *     nach vorn zeigt, wird auf der Seite eingestellt (Aufdruck X/Y auf dem Modul).
  *   Reserviert fuer spaeteres Flashen per SWD: GPIO18/19 (#0 DIO/CLK), GPIO21/22 (#1 DIO/CLK).
  *
  * Sicherheit:
@@ -31,13 +38,17 @@
  *   - Richtungswechsel nur im Stillstand.
  *   - Kalibriermodus auf der Seite: Motoren bekommen 0, solange er aktiv ist.
  *   - Haengt der ESP32 oder faellt er aus, stoppen die Platinen nach 500 ms ohne Befehl von selbst.
+ *   - Wheelie-Kontrolle: Front hoch -> vorwaerts weniger Leistung; umgekippt -> 0. Faellt der Sensor bei
+ *     eingeschalteter Kontrolle aus, wird die Leistung sanft auf 40 % begrenzt.
  */
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <Wire.h>
 #include "throttle.h"
+#include "wheelie.h"
 #include "webpage.h"
 
 // ---------------- feste Einstellungen ----------------
@@ -47,6 +58,9 @@
 #define PIN_GEAR_HIGH     27
 #define PIN_BUS_RX        16
 #define PIN_BUS_TX        17
+#define PIN_IMU_SDA       32
+#define PIN_IMU_SCL       33
+#define IMU_ADDR          0x68
 #define BUS_BAUD          19200
 #define SLAVE_LEFT        0
 #define SLAVE_RIGHT       1
@@ -55,7 +69,7 @@
 #define DEBUG_EVERY_MS    500
 #define WSTATE_NORMAL     32
 #define WIFI_SSID         "Bobbycar"
-#define SETTINGS_VERSION  1
+#define SETTINGS_VERSION  2
 
 // ---------------- Einstellungen (im ESP32 gespeichert) ----------------
 struct Settings {
@@ -70,6 +84,19 @@ struct Settings {
   uint8_t  invLeft;
   uint8_t  invRight;
   char     wifiPass[33]; // leer = Start-Passwort aus Chip-Nummer
+  // ab Version 2: Wheelie-Kontrolle
+  uint8_t  whOn;         // 0/1
+  uint8_t  whAxis;       // 0 = +X, 1 = -X, 2 = +Y, 3 = -Y zeigt nach vorn
+  uint16_t whStart;      // Zehntel Grad: ab hier begrenzen
+  uint16_t whFull;       // Zehntel Grad: hier vorwaerts 0
+  uint16_t whRecover;    // ms: Freigabe nach dem Aufsetzen
+  int16_t  whOffset;     // Hundertstel Grad: Nullpunkt (waagerecht)
+};
+
+// Aufbau der Version 1 (zum Uebernehmen alter Einstellungen nach dem Update)
+struct SettingsV1 {
+  uint16_t version; uint16_t gear[3]; uint16_t reverse, rampUp, rampDown, deadzone, idleRaw, fullRaw;
+  uint8_t invLeft, invRight; char wifiPass[33];
 };
 
 static Settings S;
@@ -86,6 +113,9 @@ static void defaultSettings(Settings &s)
   s.deadzone = 50;
   s.idleRaw = 518; s.fullRaw = 2606;
   s.invLeft = 0; s.invRight = 1;
+  s.whOn = 0; s.whAxis = 0;
+  s.whStart = 40; s.whFull = 120; s.whRecover = 800;
+  s.whOffset = 0;
 }
 
 static uint16_t clampU(long v, long lo, long hi) { return (uint16_t)(v < lo ? lo : (v > hi ? hi : v)); }
@@ -102,6 +132,12 @@ static void sanitize(Settings &s)
   s.invLeft  = s.invLeft ? 1 : 0;
   s.invRight = s.invRight ? 1 : 0;
   s.wifiPass[sizeof s.wifiPass - 1] = 0;
+  s.whOn      = s.whOn ? 1 : 0;
+  s.whAxis    = s.whAxis > 3 ? 0 : s.whAxis;
+  s.whStart   = clampU(s.whStart, 10, 300);
+  s.whFull    = clampU(s.whFull, s.whStart + 20, 450);
+  s.whRecover = clampU(s.whRecover, 100, 5000);
+  s.whOffset  = (int16_t)(s.whOffset < -3000 ? -3000 : (s.whOffset > 3000 ? 3000 : s.whOffset));
 }
 
 static void loadSettings()
@@ -112,6 +148,15 @@ static void loadSettings()
     Settings t;
     prefs.getBytes("cfg", &t, sizeof t);
     if (t.version == SETTINGS_VERSION) S = t;
+  } else if (prefs.getBytesLength("cfg") == sizeof(SettingsV1)) {
+    SettingsV1 o;                                  // Update von Version 1: alles uebernehmen, Wheelie ab Werk
+    prefs.getBytes("cfg", &o, sizeof o);
+    if (o.version == 1) {
+      memcpy(S.gear, o.gear, sizeof S.gear);
+      S.reverse = o.reverse; S.rampUp = o.rampUp; S.rampDown = o.rampDown; S.deadzone = o.deadzone;
+      S.idleRaw = o.idleRaw; S.fullRaw = o.fullRaw; S.invLeft = o.invLeft; S.invRight = o.invRight;
+      memcpy(S.wifiPass, o.wifiPass, sizeof S.wifiPass);
+    }
   }
   sanitize(S);
 }
@@ -136,6 +181,59 @@ static void settingsToConfig(throttle_config_t &c)
   c.adc_full = S.fullRaw;
   c.adc_fault_low = (uint16_t)max(100, (int)S.idleRaw * 6 / 10);      // ca. 60 % des Leerlaufs
   c.adc_fault_high = (uint16_t)min(4000, (int)S.fullRaw + 400);
+}
+
+// ---------------- Wheelie-Kontrolle ----------------
+static wheelie_config_t wcfg;
+static wheelie_state_t  wst;
+
+static void settingsToWheelie(wheelie_config_t &c)
+{
+  wheelie_default_config(&c);
+  c.enabled    = S.whOn != 0;
+  c.axis       = S.whAxis;
+  c.start_deg  = S.whStart / 10.0f;
+  c.full_deg   = S.whFull / 10.0f;
+  c.recover_ms = S.whRecover;
+}
+
+// MPU-6050 direkt ueber I2C (keine Bibliothek noetig)
+static bool imuFound = false;
+static uint32_t imuRetryMs = 0;
+
+static bool imuWrite(uint8_t reg, uint8_t val)
+{
+  Wire.beginTransmission(IMU_ADDR);
+  Wire.write(reg); Wire.write(val);
+  return Wire.endTransmission() == 0;
+}
+
+static bool imuBegin()
+{
+  Wire.beginTransmission(IMU_ADDR);
+  Wire.write(0x75);                                  // WHO_AM_I
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((uint8_t)IMU_ADDR, (uint8_t)1) != 1) return false;
+  uint8_t who = (uint8_t)Wire.read();
+  if (who == 0x00 || who == 0xFF) return false;      // 0x68 beim Original, Nachbauten melden oft anderes
+  return imuWrite(0x6B, 0x00)        // aufwecken, interner Takt
+      && imuWrite(0x1A, 0x03)        // Tiefpass ca. 44 Hz (Motor-Vibrationen)
+      && imuWrite(0x1B, 0x08)        // Kreisel +-500 Grad/s -> 65,5 LSB pro Grad/s
+      && imuWrite(0x1C, 0x08);       // Beschleunigung +-4 g -> 8192 LSB pro g
+}
+
+static bool imuRead(wheelie_imu_t &m)
+{
+  uint8_t b[14];
+  Wire.beginTransmission(IMU_ADDR);
+  Wire.write(0x3B);                                  // ACCEL_XOUT_H, danach Temp und Kreisel
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((uint8_t)IMU_ADDR, (uint8_t)14) != 14) return false;
+  for (int i = 0; i < 14; i++) b[i] = (uint8_t)Wire.read();
+  auto v = [&](int i) { return (int16_t)((b[i] << 8) | b[i + 1]); };
+  m.ax = v(0) / 8192.0f;  m.ay = v(2) / 8192.0f;  m.az = v(4) / 8192.0f;
+  m.gx = v(8) / 65.5f;    m.gy = v(10) / 65.5f;   m.gz = v(12) / 65.5f;
+  return true;
 }
 
 // ---------------- uartBus-Protokoll (RoboDurden REMOTE_UARTBUS) ----------------
@@ -187,6 +285,27 @@ static void readReplies()
   }
 }
 
+// Beschleunigung aus der Raddrehzahl von #0 (Anzeige "km/h laut Platine"), in g, geglaettet
+static float wheelAccG = 0;
+static void updateWheelAcc(uint32_t now)
+{
+  static uint32_t lastMs = 0;
+  static float lastV = 0;
+  if (tele[0].ms == lastMs) {                        // keine neue Antwort
+    if (now - tele[0].ms > 300) wheelAccG = 0;
+    return;
+  }
+  float v = (S.invLeft ? -tele[0].speed : tele[0].speed) / 3.6f;   // m/s, + = vorwaerts
+  if (lastMs && tele[0].ms - lastMs < 300) {
+    float a = (v - lastV) / ((tele[0].ms - lastMs) / 1000.0f) / 9.81f;
+    if (a > 0.6f) a = 0.6f;
+    if (a < -0.6f) a = -0.6f;
+    wheelAccG += (a - wheelAccG) * 0.3f;
+  }
+  lastMs = tele[0].ms;
+  lastV = v;
+}
+
 // ---------------- Eingaenge ----------------
 static uint16_t readThrottleRaw()
 {
@@ -227,12 +346,14 @@ static void sendJson(const String &s) { server.sendHeader("Cache-Control", "no-s
 
 static String settingsJson()
 {
-  char b[400];
+  char b[500];
   snprintf(b, sizeof b,
            "{\"gear1\":%u,\"gear2\":%u,\"gear3\":%u,\"reverse\":%u,\"rampUp\":%u,\"rampDown\":%u,"
-           "\"deadzone\":%u,\"idleRaw\":%u,\"fullRaw\":%u,\"invLeft\":%u,\"invRight\":%u,\"customPass\":%s}",
+           "\"deadzone\":%u,\"idleRaw\":%u,\"fullRaw\":%u,\"invLeft\":%u,\"invRight\":%u,\"customPass\":%s,"
+           "\"whOn\":%u,\"whAxis\":%u,\"whStart\":%u,\"whFull\":%u,\"whRecover\":%u,\"whOffset\":%d}",
            S.gear[0], S.gear[1], S.gear[2], S.reverse, S.rampUp, S.rampDown, S.deadzone,
-           S.idleRaw, S.fullRaw, S.invLeft, S.invRight, S.wifiPass[0] ? "true" : "false");
+           S.idleRaw, S.fullRaw, S.invLeft, S.invRight, S.wifiPass[0] ? "true" : "false",
+           S.whOn, S.whAxis, S.whStart, S.whFull, S.whRecover, S.whOffset);
   return String(b);
 }
 
@@ -240,14 +361,17 @@ static void handleStatus()
 {
   uint32_t now = millis();
   const char *mode = calibMode ? "KALIBRIEREN" : (st.mode == TH_RUN ? "BEREIT" : (st.mode == TH_FAULT ? "FEHLER" : "GAS LOSLASSEN"));
-  char b[700];
+  char b[1000];
   snprintf(b, sizeof b,
            "{\"mode\":\"%s\",\"raw\":%u,\"gear\":%u,\"rev\":%s,\"out\":%d,\"pending\":%s,\"calib\":%s,"
            "\"t0\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
-           "\"t1\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},\"settings\":",
+           "\"t1\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
+           "\"wh\":{\"st\":\"%s\",\"imu\":%s,\"pitch\":%.1f,\"rate\":%.1f,\"limit\":%d},\"settings\":",
            mode, raw, gear + 1, rev ? "true" : "false", out, pendingApply ? "true" : "false", calibMode ? "true" : "false",
            tele[0].volt, tele[0].amp, tele[0].speed, (long)tele[0].odom, (unsigned long)(tele[0].ms ? now - tele[0].ms : 999999),
-           tele[1].volt, tele[1].amp, tele[1].speed, (long)tele[1].odom, (unsigned long)(tele[1].ms ? now - tele[1].ms : 999999));
+           tele[1].volt, tele[1].amp, tele[1].speed, (long)tele[1].odom, (unsigned long)(tele[1].ms ? now - tele[1].ms : 999999),
+           wheelie_status_text(wst.status), (wst.have && wst.bad_ms == 0) ? "true" : "false",
+           wst.have ? wst.pitch : 0.0f, wst.have ? wst.rate : 0.0f, (int)wst.limit);
   sendJson(String(b) + settingsJson() + "}");
 }
 
@@ -266,6 +390,11 @@ static void handleSettings()
   t.deadzone = clampU(argL("deadzone", t.deadzone), 0, 200);
   t.invLeft  = argL("invLeft", t.invLeft) ? 1 : 0;
   t.invRight = argL("invRight", t.invRight) ? 1 : 0;
+  t.whOn      = argL("whOn", t.whOn) ? 1 : 0;
+  t.whAxis    = (uint8_t)clampU(argL("whAxis", t.whAxis), 0, 3);
+  t.whStart   = clampU(argL("whStart", t.whStart), 10, 300);
+  t.whFull    = clampU(argL("whFull", t.whFull), 30, 450);
+  t.whRecover = clampU(argL("whRecover", t.whRecover), 100, 5000);
   sanitize(t);
   S = t;
   saveSettings();
@@ -296,11 +425,28 @@ static void handleDefaults()
 {
   char keep[33];
   memcpy(keep, S.wifiPass, sizeof keep);
+  uint8_t axis = S.whAxis;                 // Einbaulage des Sensors bleibt
+  int16_t off = S.whOffset;
   defaultSettings(S);
   memcpy(S.wifiPass, keep, sizeof keep);
+  S.whAxis = axis; S.whOffset = off;
   saveSettings();
   pendingApply = true;
   sendJson("{\"ok\":true,\"msg\":\"Werkseinstellungen gespeichert\"}");
+}
+
+static bool standstill();
+
+static void handleLevel()
+{
+  if (out != 0 || !standstill()) { sendJson("{\"ok\":false,\"msg\":\"nur im Stillstand (Gas los, Raeder stehen)\"}"); return; }
+  float off;
+  if (!wheelie_set_level(&wst, &off)) { sendJson("{\"ok\":false,\"msg\":\"kein Sensor oder Fahrzeug bewegt sich\"}"); return; }
+  S.whOffset = (int16_t)lroundf(off * 100.0f);
+  sanitize(S);
+  wheelie_set_offset(&wst, S.whOffset / 100.0f);
+  saveSettings();
+  sendJson("{\"ok\":true,\"msg\":\"waagerecht gespeichert\"}");
 }
 
 static void handlePassword()
@@ -328,11 +474,21 @@ static void setupWeb()
   server.on("/api/calib", HTTP_POST, handleCalib);
   server.on("/api/defaults", HTTP_POST, handleDefaults);
   server.on("/api/password", HTTP_POST, handlePassword);
+  server.on("/api/level", HTTP_POST, handleLevel);
   server.onNotFound([]() { server.send(404, "text/plain", "nicht gefunden"); });
   server.begin();
   Serial.printf("WLAN \"%s\" aktiv, Passwort: %s%s, Seite: http://%s\n", WIFI_SSID, apPass,
                 S.wifiPass[0] ? " (eigenes)" : " (Start-Passwort)", WiFi.softAPIP().toString().c_str());
 }
+
+static uint16_t speedNow()
+{
+  uint32_t now = millis();
+  if (now - tele[0].ms < 500) return (uint16_t)(fabsf(tele[0].speed) * 100.0f);
+  return 0;
+}
+
+static bool standstill() { return speedNow() <= cfg.shift_speed_max; }
 
 // ---------------- Hauptprogramm ----------------
 void setup()
@@ -347,6 +503,15 @@ void setup()
   loadSettings();
   settingsToConfig(cfg);
   throttle_init(&st, &cfg);
+  settingsToWheelie(wcfg);
+  wheelie_init(&wst, &wcfg);
+  wheelie_set_offset(&wst, S.whOffset / 100.0f);
+  Wire.begin(PIN_IMU_SDA, PIN_IMU_SCL);
+  Wire.setClock(400000);
+  Wire.setTimeOut(5);                    // ms - ein haengender Sensor darf die Regelschleife nicht aufhalten
+  imuFound = imuBegin();
+  Serial.printf("Lagesensor MPU-6050: %s, Wheelie-Kontrolle %s\n", imuFound ? "gefunden" : "nicht gefunden",
+                S.whOn ? "EIN" : "aus");
   setupWeb();
   Serial.println("esp32-controller gestartet: Gas erst loslassen, dann Freigabe nach 0,5 s");
 }
@@ -369,12 +534,12 @@ void loop()
   rev = digitalRead(PIN_REVERSE) == LOW;
   gear = readGear();
 
-  uint16_t speedAbs = 0;
-  if (now - tele[0].ms < 500) speedAbs = (uint16_t)(fabsf(tele[0].speed) * 100.0f);
+  uint16_t speedAbs = speedNow();
 
   // neue Einstellungen nur im Stillstand uebernehmen (Ausgang 0, Rad steht)
   if (pendingApply && out == 0 && speedAbs <= cfg.shift_speed_max) {
     settingsToConfig(cfg);          // st.cfg zeigt auf cfg, Zustand bleibt erhalten
+    settingsToWheelie(wcfg);        // wst.cfg zeigt auf wcfg
     pendingApply = false;
     Serial.println("Einstellungen uebernommen");
   }
@@ -386,6 +551,19 @@ void loop()
     out = throttle_update(&st, raw, rev, gear, speedAbs, dt);   // -1000..1000
   }
 
+  // Wheelie-Kontrolle: Sensor lesen (bei Ausfall alle 1 s neu suchen) und Sollwert begrenzen
+  wheelie_imu_t imu;
+  bool imuOk = false;
+  if (imuFound) {
+    imuOk = imuRead(imu);
+    if (!imuOk) imuFound = false;
+  } else if (now - imuRetryMs >= 1000) {
+    imuRetryMs = now;
+    imuFound = imuBegin();
+  }
+  updateWheelAcc(now);
+  out = wheelie_update(&wst, imuOk ? &imu : NULL, out, out == 0 && speedAbs <= cfg.shift_speed_max, wheelAccG, dt);
+
   if (++sendCount >= SEND_EVERY) {
     sendCount = 0;
     sendSpeed(SLAVE_LEFT,  S.invLeft  ? -out : out, WSTATE_NORMAL);
@@ -395,9 +573,10 @@ void loop()
   if (now - tDebug >= DEBUG_EVERY_MS) {
     tDebug = now;
     const char *mode = calibMode ? "KALIB" : (st.mode == TH_RUN ? "RUN" : (st.mode == TH_FAULT ? "FEHLER" : "WARTE"));
-    Serial.printf("%s gas_adc=%u stufe=%u rueck=%d soll=%d | #0 %.1fV %.2fA v=%.2f%s\n",
+    Serial.printf("%s gas_adc=%u stufe=%u rueck=%d soll=%d | #0 %.1fV %.2fA v=%.2f%s | wheelie %s %.1f Grad\n",
                   mode, raw, gear + 1, rev, out,
                   tele[0].volt, tele[0].amp, tele[0].speed,
-                  (now - tele[0].ms < 1000) ? "" : " (keine Antwort)");
+                  (now - tele[0].ms < 1000) ? "" : " (keine Antwort)",
+                  wheelie_status_text(wst.status), wst.have ? wst.pitch : 0.0f);
   }
 }

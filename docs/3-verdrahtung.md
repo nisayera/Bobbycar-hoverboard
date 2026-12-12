@@ -9,6 +9,7 @@ flowchart LR
     AKKU --> DCDC["DC-DC 36 V → 5 V"]
     DCDC -->|5 V| ESP["ESP32"]
     GAS["Gasgriff<br/>+ Schalter"] --> ESP
+    IMU["Lagesensor MPU-6050<br/>(optional)"] -->|"I2C GPIO32/33"| ESP
     ESP -->|"GPIO17 TX → RX"| P0
     ESP -->|"GPIO17 TX → RX"| P1
     P0 -->|"TX → GPIO16 RX"| ESP
@@ -44,6 +45,8 @@ Der Griff hat drei Stecker:
 | **GPIO27** | Stufe weiß |
 | **GPIO17** (TX2) | RX von Platine #0 **und** #1 |
 | **GPIO16** (RX2) | TX von Platine **#0** (TX von #1 bleibt frei) |
+| **GPIO32** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
+| **GPIO33** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
 | GPIO18/19, 21/22 | frei gehalten für späteres Flashen per SWD (#0 DIO/CLK, #1 DIO/CLK), aktuell ungenutzt |
 
 Die Schalter-Eingänge nutzen die internen Pull-ups des ESP32, es braucht keine weiteren Widerstände.

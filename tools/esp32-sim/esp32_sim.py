@@ -52,12 +52,14 @@ def find(name, *subdirs):
 # ---------------- Gas-Logik aus throttle.c laden ----------------
 def load_throttle():
     src_t = find("throttle.c", "esp32-controller", "throttle")
+    src_h = find("wheelie.c", "esp32-controller", "wheelie")
     src_w = find("sim_wrapper.c")
     inc = os.path.dirname(find("throttle.h", "esp32-controller", "throttle"))
+    inc_w = os.path.dirname(find("wheelie.h", "esp32-controller", "wheelie"))
     lib = os.path.join(HERE, "libthrottle_sim" + (".dylib" if sys.platform == "darwin" else ".so"))
-    newest = max(os.path.getmtime(src_t), os.path.getmtime(src_w))
+    newest = max(os.path.getmtime(src_t), os.path.getmtime(src_h), os.path.getmtime(src_w))
     if not os.path.exists(lib) or os.path.getmtime(lib) < newest:
-        cmd = ["cc", "-shared", "-fPIC", "-O2", "-std=c99", "-I", inc, "-o", lib, src_w, src_t]
+        cmd = ["cc", "-shared", "-fPIC", "-O2", "-std=c99", "-I", inc, "-I", inc_w, "-o", lib, src_w, src_t, src_h, "-lm"]
         try:
             subprocess.check_call(cmd)
         except (OSError, subprocess.CalledProcessError) as e:
@@ -66,7 +68,12 @@ def load_throttle():
     L.sim_update.restype = ctypes.c_int
     L.sim_mode.restype = ctypes.c_int
     L.sim_shift_speed_max.restype = ctypes.c_int
+    for f in ("sim_wh_update", "sim_wh_level", "sim_wh_status", "sim_wh_imu", "sim_wh_pitch_d10", "sim_wh_limit"):
+        getattr(L, f).restype = ctypes.c_int
     return L
+
+
+WH_TEXT = {0: "AUS", 1: "KEIN SENSOR", 2: "BEREIT", 3: "GREIFT", 4: "UMGEKIPPT", 5: "SENSOR WEG"}
 
 
 def load_page():
@@ -91,17 +98,26 @@ SIM_PANEL = r"""
   <button style="margin:0;padding:10px 4px;font-size:13px" id="g0" onclick="setGear(0)">Stufe 1</button><button style="margin:0;padding:10px 4px;font-size:13px" id="g1" onclick="setGear(1)">Stufe 2</button>
   <button style="margin:0;padding:10px 4px;font-size:13px" id="g2" onclick="setGear(2)">Stufe 3</button><button style="margin:0;padding:10px 4px;font-size:13px" id="gr" onclick="simRev=!simRev;paint()">R</button>
  </div>
+ <div style="display:flex;justify-content:space-between;font-size:15px;margin-top:10px"><span>Neigung (Front hoch)</span><b id="tiltv" style="color:#b9a3ff">0.0&deg;</b></div>
+ <input type="range" id="tilt" min="-100" max="900" step="5" value="0">
+ <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+  <button style="margin:0;padding:10px 4px;font-size:13px" onclick="setTilt(0)">Eben</button><button style="margin:0;padding:10px 4px;font-size:13px" onclick="setTilt(80)">Wheelie 8&deg;</button>
+  <button style="margin:0;padding:10px 4px;font-size:13px" id="imub" onclick="simImu=!simImu;paint()">Sensor ab</button>
+ </div>
 </div>
 <script>
-let simGear=1, simRev=false;
-function paint(){[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==simGear?'#6d4fd6':'');document.getElementById('gr').style.background=simRev?'#b45309':'';}
+let simGear=1, simRev=false, simImu=true;
+function paint(){[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==simGear?'#6d4fd6':'');document.getElementById('gr').style.background=simRev?'#b45309':'';
+ document.getElementById('imub').style.background=simImu?'':'#b45309';document.getElementById('imub').textContent=simImu?'Sensor ab':'Sensor dran';}
+function setTilt(v){document.getElementById('tilt').value=v;document.getElementById('tiltv').textContent=(v/10).toFixed(1)+'\u00b0';}
+document.getElementById('tilt').addEventListener('input',e=>setTilt(+e.target.value));
 function setMv(v){document.getElementById('mv').value=v;document.getElementById('mvv').textContent=v+' mV';}
 function setGear(g){simGear=g;paint();}
 document.getElementById('mv').addEventListener('input',e=>document.getElementById('mvv').textContent=e.target.value+' mV');
 paint();
 document.getElementById('simslot').appendChild(document.getElementById('simcard'));
 setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
- body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:simRev?1:0})})
+ body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:simRev?1:0,tilt:document.getElementById('tilt').value,imu:simImu?1:0})})
  .then(r=>r.json()).then(d=>{document.getElementById('simhw').textContent=d.hw;}).catch(()=>{});},100);
 </script>
 """
@@ -109,9 +125,11 @@ setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'applic
 
 # ---------------- Einstellungen (wie im Sketch) ----------------
 DEFAULTS = {"gear1": 500, "gear2": 750, "gear3": 1000, "reverse": 500, "rampUp": 1500, "rampDown": 800,
-            "deadzone": 50, "idleRaw": 518, "fullRaw": 2606, "invLeft": 0, "invRight": 1, "wifiPass": ""}
+            "deadzone": 50, "idleRaw": 518, "fullRaw": 2606, "invLeft": 0, "invRight": 1, "wifiPass": "",
+            "whOn": 0, "whAxis": 0, "whStart": 40, "whFull": 120, "whRecover": 800, "whOffset": 0}
 LIMITS = {"gear1": (50, 1000), "gear2": (50, 1000), "gear3": (50, 1000), "reverse": (50, 1000),
-          "rampUp": (200, 10000), "rampDown": (100, 5000), "deadzone": (0, 200)}
+          "rampUp": (200, 10000), "rampDown": (100, 5000), "deadzone": (0, 200),
+          "whAxis": (0, 3), "whStart": (10, 300), "whFull": (30, 450), "whRecover": (100, 5000)}
 
 
 def clamp(v, lo, hi):
@@ -141,17 +159,23 @@ class Sim:
         self.tele = [{"volt": 0.0, "amp": 0.0, "speed": 0.0, "odom": 0, "t": 0.0} for _ in range(2)]
         self.vsim = [0.0, 0.0]
         self.rxbuf = b""
-        self.apply()
+        self.tilt = 0          # Zehntel Grad
+        self.tilt_last = 0
+        self.imu = True
+        self.apply(restart=True)
         L.sim_restart()
 
     def save(self):
         with open(self.file, "w", encoding="utf-8") as f:
             json.dump(self.S, f, indent=1)
 
-    def apply(self):
+    def apply(self, restart=False):
         s = self.S
+        s["whFull"] = clamp(s["whFull"], s["whStart"] + 20, 450)
         self.L.sim_apply(s["gear1"], s["gear2"], s["gear3"], s["reverse"], s["rampUp"], s["rampDown"],
                          s["deadzone"], s["idleRaw"], s["fullRaw"])
+        self.L.sim_wh_apply(s["whOn"], s["whAxis"], s["whStart"], s["whFull"], s["whRecover"], s["whOffset"],
+                            1 if restart else 0)
 
     # ---- Regelschleife 50 Hz ----
     def loop(self):
@@ -175,6 +199,10 @@ class Sim:
                     self.L.sim_restart()
                 else:
                     self.out = self.L.sim_update(self.raw, 1 if self.rev else 0, self.gear, speed_abs, dt)
+                rate = int((self.tilt - self.tilt_last) * 1000 / max(dt, 1))
+                self.tilt_last = self.tilt
+                still = self.out == 0 and speed_abs <= self.L.sim_shift_speed_max()
+                self.out = self.L.sim_wh_update(self.out, 1 if self.imu else 0, self.tilt, rate, 1 if still else 0, dt)
                 sp = [(-self.out if self.S["invLeft"] else self.out), (-self.out if self.S["invRight"] else self.out)]
             n += 1
             if self.link is not None:
@@ -232,8 +260,11 @@ class Sim:
             return {"volt": d["volt"], "amp": d["amp"], "speed": d["speed"], "odom": d["odom"], "age": age}
         s = {k: v for k, v in self.S.items() if k != "wifiPass"}
         s["customPass"] = bool(self.S["wifiPass"])
+        imu = bool(self.L.sim_wh_imu())
+        wh = {"st": WH_TEXT.get(self.L.sim_wh_status(), "?"), "imu": imu,
+              "pitch": self.L.sim_wh_pitch_d10() / 10.0 if imu else 0.0, "rate": 0.0, "limit": self.L.sim_wh_limit()}
         return {"mode": mode, "raw": self.raw, "gear": self.gear + 1, "rev": self.rev, "out": self.out,
-                "pending": self.pending, "calib": self.calib, "t0": t(0), "t1": t(1), "settings": s}
+                "pending": self.pending, "calib": self.calib, "t0": t(0), "t1": t(1), "wh": wh, "settings": s}
 
     def set_settings(self, a):
         with self.lock:
@@ -243,7 +274,7 @@ class Sim:
                         self.S[k] = clamp(int(a[k]), lo, hi)
                     except ValueError:
                         pass
-            for k in ("invLeft", "invRight"):
+            for k in ("invLeft", "invRight", "whOn"):
                 if k in a:
                     self.S[k] = 1 if a[k] not in ("0", "") else 0
             self.save()
@@ -275,10 +306,27 @@ class Sim:
             self.pending = True
             return {"ok": True, "msg": "uebernommen"}
 
+    def level(self):
+        with self.lock:
+            t0 = self.tele[0]
+            speed_abs = int(abs(t0["speed"]) * 100) if time.time() - t0["t"] < 0.5 else 0
+            if self.out != 0 or speed_abs > self.L.sim_shift_speed_max():
+                return {"ok": False, "msg": "nur im Stillstand (Gas los, Raeder stehen)"}
+            off = self.L.sim_wh_level()
+            if off == -99999:
+                return {"ok": False, "msg": "kein Sensor oder Fahrzeug bewegt sich"}
+            self.S["whOffset"] = clamp(off, -3000, 3000)
+            self.save()
+            self.L.sim_wh_apply(self.S["whOn"], self.S["whAxis"], self.S["whStart"], self.S["whFull"],
+                                self.S["whRecover"], self.S["whOffset"], 0)
+        return {"ok": True, "msg": "waagerecht gespeichert"}
+
     def defaults(self):
         with self.lock:
             pw = self.S["wifiPass"]
+            keep = {k: self.S[k] for k in ("whAxis", "whOffset")}
             self.S = dict(DEFAULTS)
+            self.S.update(keep)
             self.S["wifiPass"] = pw
             self.save()
             self.pending = True
@@ -384,14 +432,18 @@ def make_handler(sim, page, key=None):
                 return self._json(sim.defaults())
             if p == "/api/password":
                 return self._json(sim.password(a.get("pass", "")))
+            if p == "/api/level":
+                return self._json(sim.level())
             if p == "/api/sim":
                 with sim.lock:
                     try:
                         sim.mv = clamp(int(a.get("mv", 418)), 0, 3300)
                         sim.gear = clamp(int(a.get("gear", 1)), 0, 2)
+                        sim.tilt = clamp(int(a.get("tilt", 0)), -900, 900)
                     except ValueError:
                         pass
                     sim.rev = a.get("rev") == "1"
+                    sim.imu = a.get("imu", "1") == "1"
                     sim.sim_hb = time.time()
                 if sim.link is None:
                     hw = "Modus: reine Simulation (keine Hardware)"

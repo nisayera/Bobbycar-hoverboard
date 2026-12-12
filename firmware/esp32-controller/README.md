@@ -5,6 +5,7 @@ Arduino-Sketch: liest Gasgriff, Vor/Rück- und 3-Stufen-Schalter und steuert zwe
 - Verdrahtung: [docs/3-verdrahtung.md](../../docs/3-verdrahtung.md) (auch im Kopf von `esp32-controller.ino`)
 - Hochladen, WLAN, Handy-Seite: [docs/4-esp32-einrichten.md](../../docs/4-esp32-einrichten.md)
 - Protokoll zu den Platinen: [docs/uartbus-protokoll.md](../../docs/uartbus-protokoll.md)
+- Wheelie-Kontrolle (optional, Lagesensor MPU-6050): [docs/6-wheelie-kontrolle.md](../../docs/6-wheelie-kontrolle.md)
 
 ## Dateien
 
@@ -13,7 +14,8 @@ Arduino-Sketch: liest Gasgriff, Vor/Rück- und 3-Stufen-Schalter und steuert zwe
 | `esp32-controller.ino` | Hauptprogramm: Eingänge, Gas-Logik, uartBus, Webserver, Einstellungen |
 | `webpage.h` | Handy-Seite (HTML/CSS/JS als String) |
 | `throttle.c`, `throttle.h` | **Kopie** aus `firmware/throttle/` – dort ändern, dann hierher kopieren |
-| `pc-test/` | Test am PC mit Attrappen für WiFi, WebServer und Preferences |
+| `wheelie.c`, `wheelie.h` | **Kopie** aus `firmware/wheelie/` (Wheelie-Kontrolle) – dort ändern, dann hierher kopieren |
+| `pc-test/` | Test am PC mit Attrappen für WiFi, WebServer, Preferences und Wire (simulierter MPU-6050) |
 
 ## Test am PC
 

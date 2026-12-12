@@ -21,7 +21,7 @@ Vorher ein laufendes `screen` auf dem Port beenden. Not-Aus ist immer das Netzte
 
 ## ESP32-Simulator
 
-`tools/esp32-sim/esp32_sim.py` – dieselbe Handy-Seite wie auf dem ESP32 (`webpage.h`) mit derselben Gas-Logik (`throttle.c` wird beim Start mit `cc` übersetzt). Gasgriff und Schalter stellt man über ein Simulator-Feld oben auf der Seite ein.
+`tools/esp32-sim/esp32_sim.py` – dieselbe Handy-Seite wie auf dem ESP32 (`webpage.h`) mit derselben Gas-Logik und Wheelie-Kontrolle (`throttle.c` und `wheelie.c` werden beim Start mit `cc` übersetzt). Gasgriff, Schalter, Neigung und "Sensor ab" stellt man über ein Simulator-Feld oben auf der Seite ein.
 
 ```sh
 python3 tools/esp32-sim/esp32_sim.py               # reine Simulation, http://localhost:8766
@@ -37,5 +37,5 @@ Braucht einen C-Compiler (macOS: Xcode Command Line Tools).
 
 | Skript | Zweck |
 |---|---|
-| `run-tests.sh` | Alle PC-Tests (Gas-Logik, ESP32-Sketch mit Attrappen) und Prüfung, ob die Kopie der Gas-Logik im ESP32-Ordner aktuell ist |
+| `run-tests.sh` | Alle PC-Tests (Gas-Logik, Wheelie-Kontrolle, ESP32-Sketch mit Attrappen) und Prüfung, ob die Kopien im ESP32-Ordner aktuell sind |
 | `check-privacy.sh` | Sucht vor dem Commit nach Passwörtern, Tokens und persönlichen Pfaden |
