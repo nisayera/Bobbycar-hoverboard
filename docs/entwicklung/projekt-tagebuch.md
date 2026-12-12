@@ -53,6 +53,14 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 4. Beobachtungen (LED, Motor, Strom) in das Feld "Beobachtung für Claude" schreiben.
 5. Häkchen "Claude darf Tasten senden" sperrt Claude jederzeit.
 
+## Wheelie-Kontrolle (12.12.)
+- Ziel: Beim kräftigen Anfahren soll die Front nicht abheben (Antrieb hinten, viel Drehmoment).
+- Neigung über MPU-6050 (GY-521) an GPIO32/33, weil GPIO21/22 für SWD reserviert sind.
+- Komplementärfilter statt nur Beschleunigungssensor: Anfahren mit 0,3 g sähe sonst wie 17° Front-hoch aus. Zusätzlich wird die Beschleunigung aus der Raddrehzahl abgezogen.
+- Verworfen: Wheelie aktiv halten (Balancieren) – auf einem Bobbycar zu gefährlich. Nur begrenzen.
+- Sensor weg bei eingeschalteter Kontrolle → sanft auf 40 % statt weiter mit voller Leistung.
+- Am PC getestet (Logik, Sketch mit Sensor-Attrappe, Simulator). Am echten Fahrzeug noch offen.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.

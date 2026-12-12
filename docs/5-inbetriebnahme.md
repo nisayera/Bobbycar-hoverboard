@@ -36,6 +36,7 @@ Strom bei freien Rädern: ca. 0,1-1 A. Deutlich mehr deutet auf falsche Hall-/Ph
 - Erst wenn Mechanik und **mechanische Bremse** fertig sind.
 - Versorgung ESP32 über DC-DC-Wandler (36 V → 5 V), Sicherung und Hauptschalter in die Akku-Plus-Leitung.
 - Erste Fahrten in Stufe 1 auf freier Fläche.
+- Hebt die Front beim Anfahren ab: Rampe "Anfahren" verlängern oder die [Wheelie-Kontrolle](6-wheelie-kontrolle.md) einbauen.
 
 ## Fehlersuche
 
@@ -48,5 +49,6 @@ Strom bei freien Rädern: ca. 0,1-1 A. Deutlich mehr deutet auf falsche Hall-/Ph
 | Motor brummt/ruckelt, hoher Strom | Hall-Stecker oder Phasen falsch, Platine passt nicht zum Layout Gen2.1.4 |
 | Platine startet neu | Netzteil-Strombegrenzung zu knapp oder Spannung unter 20 V |
 | Einstellungen wirken nicht | Werden nur im Stillstand übernommen – Gas los, Räder stehen lassen |
+| Leistung plötzlich nur noch ca. 40 % | Wheelie-Kontrolle ein, aber Lagesensor weg (Status "SENSOR WEG") → [Schritt 6](6-wheelie-kontrolle.md#fehlersuche) |
 
 Mehr Messwerte und bekannte Fallen: [Pin-Tabelle](referenz/pin-tabelle-iB-2018-REV1.0.md).

@@ -18,6 +18,7 @@
 | Drehgasgriff **YFFS-3S-THROTTLE** (Hall, 5 V) mit Vor/Rück- und 3-Stufen-Schalter | 1 | andere Hall-Gasgriffe gehen auch, dann neu kalibrieren |
 | Widerstand 10 kΩ | 2 | Spannungsteiler für das Gas-Signal (5 V → 3,3 V) |
 | DC-DC-Wandler 36 V → 5 V (Eingang bis mind. 45 V) | 1 | Versorgung des ESP32 im Fahrzeug |
+| Lagesensor **MPU-6050** (Modul GY-521) | 1 | optional, für die [Wheelie-Kontrolle](6-wheelie-kontrolle.md) |
 | Kabel, Stecker (z. B. JST-XH/Dupont), Schrumpfschlauch | – | |
 
 ## Akku

@@ -4,24 +4,27 @@
 
 1. [Arduino IDE](https://www.arduino.cc/en/software) installieren.
 2. Boardverwalter: Paket **"esp32" von Espressif** installieren, Board **"ESP32 Dev Module"** wählen.
-3. Den Ordner [`firmware/esp32-controller/`](../firmware/esp32-controller/) öffnen (`esp32-controller.ino`). Im selben Ordner liegen `webpage.h`, `throttle.h` und `throttle.c` – die werden automatisch mitkompiliert. Keine zusätzlichen Bibliotheken nötig.
+3. Den Ordner [`firmware/esp32-controller/`](../firmware/esp32-controller/) öffnen (`esp32-controller.ino`). Im selben Ordner liegen `webpage.h`, `throttle.h`, `throttle.c`, `wheelie.h` und `wheelie.c` – die werden automatisch mitkompiliert. Keine zusätzlichen Bibliotheken nötig.
 4. Hochladen, seriellen Monitor auf **115200 Baud** stellen.
 
 Beim Start erscheint im seriellen Monitor u. a.:
 
 ```
 WLAN "Bobbycar" aktiv, Passwort: bobby-XXXXXX, Seite: http://192.168.4.1
+Lagesensor MPU-6050: nicht gefunden, Wheelie-Kontrolle aus
 esp32-controller gestartet: Gas erst loslassen, dann Freigabe nach 0,5 s
 ```
 
-Danach alle 0,5 s eine Statuszeile, z. B. `RUN gas_adc=520 stufe=2 rueck=0 soll=0 | #0 31.0V 0.10A v=0.00`.
+Danach alle 0,5 s eine Statuszeile, z. B. `RUN gas_adc=520 stufe=2 rueck=0 soll=0 | #0 31.0V 0.10A v=0.00 | wheelie AUS 0.0 Grad`.
+
+**Update von einer älteren Version:** Die gespeicherten Einstellungen (Stufen, Rampen, Kalibrierung, WLAN-Passwort) werden übernommen, die Wheelie-Kontrolle startet ausgeschaltet.
 
 ## Handy-Seite
 
 - Mit dem WLAN **"Bobbycar"** verbinden. Das Start-Passwort `bobby-XXXXXX` wird aus der Chip-Nummer gebildet und steht im seriellen Monitor. Auf der Seite kann ein eigenes Passwort gesetzt werden (gilt nach Neustart).
 - Im Browser **http://192.168.4.1** öffnen.
 - **Anzeige:** Tacho, Akkuspannung, Strom, Stufe, Richtung, Sollwert, Gas-Rohwert.
-- **Einstellungen:** Leistung der 3 Stufen (Standard 50/75/100 %), Rückwärts-Maximum (50 %), Anfahrrampe (1,5 s), Bremsrampe (0,8 s), Totzone (5 %), Motor #0/#1 umkehren, Gasgriff kalibrieren, Werkseinstellungen.
+- **Einstellungen:** Leistung der 3 Stufen (Standard 50/75/100 %), Rückwärts-Maximum (50 %), Anfahrrampe (1,5 s), Bremsrampe (0,8 s), Totzone (5 %), Motor #0/#1 umkehren, Wheelie-Kontrolle ([Schritt 6](6-wheelie-kontrolle.md)), Gasgriff kalibrieren, Werkseinstellungen.
 - Einstellungen werden im ESP32 gespeichert und **nur im Stillstand** übernommen.
 - Fahren übers Handy gibt es absichtlich nicht.
 
@@ -35,6 +38,7 @@ Die Gas-Logik wird in [`firmware/throttle/`](../firmware/throttle/) entwickelt u
 
 ```sh
 cp firmware/throttle/throttle.[ch] firmware/esp32-controller/
+cp firmware/wheelie/wheelie.[ch] firmware/esp32-controller/     # gilt genauso für die Wheelie-Kontrolle
 sh tools/run-tests.sh
 ```
 
@@ -52,5 +56,6 @@ sh tools/run-tests.sh
 | Rückwärts | Maximal 50 %, Richtungswechsel nur im Stillstand |
 | Schalter | Entprellt (50 ms) |
 | ESP32-Ausfall | Bekommen die Platinen 500 ms lang keinen Befehl, stoppen sie von selbst |
+| Wheelie-Kontrolle (optional) | Front hoch → vorwärts weniger Leistung, umgekippt → 0, Details in [Schritt 6](6-wheelie-kontrolle.md) |
 
 Weiter mit [5. Inbetriebnahme](5-inbetriebnahme.md).

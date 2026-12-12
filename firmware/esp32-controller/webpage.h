@@ -87,6 +87,11 @@ nav a.on{color:var(--acc);background:#13202b}
  padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600;transition:.25s;z-index:9;max-width:90%;text-align:center;pointer-events:none}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.bad{background:#4a1f1f}
+/* Wheelie */
+.wh{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:14px}
+.wh b{font-variant-numeric:tabular-nums}.wh .lvl{flex:1;height:8px;background:#0b0d11;border-radius:4px;overflow:hidden}.wh .lvl i{display:block;height:100%;width:100%;background:var(--ok)}
+.axes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.axes button{margin:0;padding:10px 4px;font-size:14px}.axes button.on{background:#123044;border-color:var(--acc);color:var(--acc)}
+.tilt{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}.tilt b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 </style></head><body>
 <header><div class="dot" id="dot"></div><h1>Bobbycar</h1><span class="pill" id="mode">...</span></header>
 
@@ -107,6 +112,7 @@ nav a.on{color:var(--acc);background:#13202b}
   </div>
   <div class="out"><i id="outbar"></i></div>
   <div style="display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px"><span>rückwärts</span><span>Sollwert <b id="out" style="color:var(--fg)">0</b></span><span>vorwärts</span></div>
+  <div class="wh" id="whbox" style="display:none"><span>Wheelie</span><b id="whst">-</b><div class="lvl"><i id="whlim"></i></div><b id="whpitch">-</b></div>
   <div class="note" id="pend">Neue Einstellungen werden übernommen, sobald das Fahrzeug steht.</div>
  </div>
  <div class="row2">
@@ -142,6 +148,17 @@ nav a.on{color:var(--acc);background:#13202b}
   <div class="sw"><span>Motor #0 umkehren</span><label class="tg"><input type="checkbox" id="invLeft"><span></span></label></div>
   <div class="sw"><span>Motor #1 umkehren</span><label class="tg"><input type="checkbox" id="invRight"><span></span></label></div>
   <div class="h" style="color:var(--mut);font-size:12px">Im Fahrzeug müssen beide Räder bei Gas vorwärts drehen (Fahrzeug aufbocken und prüfen).</div>
+ </div>
+ <div class="card"><h2>Wheelie-Kontrolle</h2>
+  <div class="sw"><span>Wheelie-Kontrolle ein<br><span class="h" style="color:var(--mut);font-size:12px">braucht den Lagesensor MPU-6050</span></span><label class="tg"><input type="checkbox" id="whOn"><span></span></label></div>
+  <div class="tilt"><span class="h" style="color:var(--mut);font-size:13px">Neigung jetzt (+ = Front hoch)<br>Sensor: <b id="whimu" style="font-size:13px">-</b></span><b id="whnow">-</b></div>
+  <div class="sl"><div class="t">Sensor-Achse nach vorn</div><div class="h">Aufdruck auf dem Modul. Test: Front anheben – die Neigung muss positiv werden.</div>
+   <div class="axes"><button data-ax="0">+X</button><button data-ax="1">−X</button><button data-ax="2">+Y</button><button data-ax="3">−Y</button></div></div>
+  <div class="sl"><div class="t">Greift ab<b id="whStartv"></b></div><div class="h">ab dieser Neigung wird vorwärts Leistung weggenommen</div><input type="range" id="whStart" min="10" max="300" step="5"></div>
+  <div class="sl"><div class="t">Leistung 0 bei<b id="whFullv"></b></div><div class="h">bei dieser Neigung bekommt der Antrieb vorwärts nichts mehr</div><input type="range" id="whFull" min="30" max="450" step="5"></div>
+  <div class="sl"><div class="t">Wieder freigeben in<b id="whRecoverv"></b></div><div class="h">nach dem Aufsetzen langsam zurück auf volle Leistung</div><input type="range" id="whRecover" min="100" max="5000" step="100"></div>
+  <button onclick="level()">Waagerecht speichern</button>
+  <div class="h" style="color:var(--mut);font-size:12px;margin-top:8px">Fahrzeug auf ebenen Boden stellen, nicht bewegen, dann drücken. Achse/Ein erst mit „Änderungen speichern" übernehmen, dann waagerecht speichern.</div>
  </div>
  <div class="save" id="savebar"><button class="p" onclick="save()">Änderungen speichern</button></div>
 </section>
@@ -192,19 +209,23 @@ nav a.on{color:var(--acc);background:#13202b}
 
 <script>
 const $=id=>document.getElementById(id);
-const F=['gear1','gear2','gear3','reverse','rampUp','rampDown','deadzone'];
+const F=['gear1','gear2','gear3','reverse','rampUp','rampDown','deadzone','whStart','whFull','whRecover'];
+let whAxis=0;
 const VMAX=20, ARC=251.3;
 let state={calib:false}, loaded=false, dirty=false, lastOk=0, tt=null;
 function toast(m,bad){const t=$('toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2400);}
-function fmt(id,v){return id.indexOf('ramp')==0?(v/1000).toFixed(1)+' s':Math.round(v/10)+' %';}
+function fmt(id,v){if(id=='whStart'||id=='whFull')return (v/10).toFixed(1)+'°';return (id.indexOf('ramp')==0||id=='whRecover')?(v/1000).toFixed(1)+' s':Math.round(v/10)+' %';}
+function paintAx(){document.querySelectorAll('.axes button').forEach(b=>b.classList.toggle('on',+b.dataset.ax==whAxis));}
+document.querySelectorAll('.axes button').forEach(b=>b.addEventListener('click',()=>{whAxis=+b.dataset.ax;paintAx();setDirty(true);}));
 function setDirty(d){dirty=d;$('savebar').classList.toggle('on',d);}
 F.forEach(id=>$(id).addEventListener('input',()=>{$(id+'v').textContent=fmt(id,+$(id).value);setDirty(true);}));
-['invLeft','invRight'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
+['invLeft','invRight','whOn'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
 document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x==a));
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id=='t-'+a.dataset.t));window.scrollTo(0,0);}));
 function post(path,data){return fetch(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data||{})}).then(r=>r.json());}
-function fill(s){F.forEach(id=>{$(id).value=s[id];$(id+'v').textContent=fmt(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;}
+function fill(s){F.forEach(id=>{if(s[id]===undefined)return;$(id).value=s[id];$(id+'v').textContent=fmt(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;
+ $('whOn').checked=!!s.whOn;whAxis=s.whAxis||0;paintAx();}
 function preset(g1,g2,g3,r,up,dn){[['gear1',g1],['gear2',g2],['gear3',g3],['reverse',r],['rampUp',up],['rampDown',dn]].forEach(([id,v])=>{$(id).value=v;$(id+'v').textContent=fmt(id,v);});setDirty(true);toast('Profil gewählt – jetzt speichern');}
 function fresh(t){return t.age<1000;}
 async function poll(){
@@ -222,6 +243,13 @@ async function poll(){
   [0,1].forEach(i=>{const t=d['t'+i];$('a'+i).textContent=fresh(t)?t.amp.toFixed(1)+' A':'-';$('s'+i).textContent=fresh(t)?'':'(keine Antwort)';
    $('ab'+i).style.width=fresh(t)?Math.min(100,Math.abs(t.amp)/15*100)+'%':'0';});
   $('pend').style.display=d.pending?'block':'none';
+  // Wheelie
+  const wh=d.wh;
+  if(wh){const on=wh.st!='AUS';$('whbox').style.display=on?'flex':'none';$('whst').textContent=wh.st;
+   const wc=wh.st=='BEREIT'?'var(--ok)':(wh.st=='GREIFT'?'var(--warn)':'var(--bad)');$('whst').style.color=wc;
+   $('whlim').style.width=(wh.limit/10)+'%';$('whlim').style.background=wh.limit>=999?'var(--ok)':(wh.limit>300?'var(--warn)':'var(--bad)');
+   $('whpitch').textContent=wh.imu?wh.pitch.toFixed(1)+'°':'-';$('whnow').textContent=wh.imu?(wh.pitch>0?'+':'')+wh.pitch.toFixed(1)+'°':'-';
+   $('whimu').textContent=wh.imu?'ok':'nicht gefunden';$('whimu').style.color=wh.imu?'var(--ok)':'var(--bad)';}
   // Kalibrieren
   $('raw').textContent=d.raw;$('cidle').textContent=d.settings.idleRaw;$('cfull').textContent=d.settings.fullRaw;
   const pct=x=>Math.min(100,x/3600*100);$('calfill').style.width=pct(d.raw)+'%';
@@ -235,9 +263,10 @@ async function poll(){
  }catch(e){if(Date.now()-lastOk>1500){$('mode').textContent='KEINE VERBINDUNG';$('mode').style.color='var(--bad)';$('dot').style.background='var(--bad)';}}
 }
 setInterval(poll,400);poll();
-async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;
+async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;
  try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
 async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
+async function level(){try{const r=await post('/api/level');toast(r.msg||'',!r.ok);}catch(e){toast('keine Verbindung',1);}}
 async function setPass(){try{const r=await post('/api/password',{pass:$('pass').value});toast(r.msg||'',!r.ok);$('pass').value='';}catch(e){toast('keine Verbindung',1);}}
 async function defaults(){if(!confirm('Alle Einstellungen auf Werkseinstellung?'))return;try{const r=await post('/api/defaults');setDirty(false);loaded=false;toast(r.msg||'');}catch(e){toast('keine Verbindung',1);}}
 </script></body></html>)HTML";
