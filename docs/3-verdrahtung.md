@@ -47,7 +47,8 @@ Der Griff hat drei Stecker:
 | **GPIO16** (RX2) | TX von Platine **#0** (TX von #1 bleibt frei) |
 | **GPIO32** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
 | **GPIO33** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
-| GPIO18/19, 21/22 | frei gehalten für späteres Flashen per SWD (#0 DIO/CLK, #1 DIO/CLK), aktuell ungenutzt |
+| **GPIO18 / GPIO19** | optional: SWDIO / SWCLK von Platine **#0** (GD32 Pin 34 / 37) zum Flashen über den ESP32 ([2.7](2-platinen-flashen.md#27-später-updates-über-den-esp32-ohne-st-link)) |
+| **GPIO21 / GPIO22** | optional: SWDIO / SWCLK von Platine **#1** |
 
 Die Schalter-Eingänge nutzen die internen Pull-ups des ESP32, es braucht keine weiteren Widerstände.
 

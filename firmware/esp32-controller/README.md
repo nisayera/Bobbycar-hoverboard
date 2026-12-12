@@ -15,6 +15,7 @@ Arduino-Sketch: liest Gasgriff, Vor/Rück- und 3-Stufen-Schalter und steuert zwe
 | `webpage.h` | Handy-Seite (HTML/CSS/JS als String) |
 | `throttle.c`, `throttle.h` | **Kopie** aus `firmware/throttle/` – dort ändern, dann hierher kopieren |
 | `wheelie.c`, `wheelie.h` | **Kopie** aus `firmware/wheelie/` (Wheelie-Kontrolle) – dort ändern, dann hierher kopieren |
+| `swdflash.c`, `swdflash.h` | **Kopie** aus `firmware/swdflash/` (Platinen per SWD flashen) – dort ändern, dann hierher kopieren |
 | `pc-test/` | Test am PC mit Attrappen für WiFi, WebServer, Preferences und Wire (simulierter MPU-6050) |
 
 ## Test am PC

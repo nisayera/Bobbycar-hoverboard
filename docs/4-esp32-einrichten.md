@@ -4,7 +4,9 @@
 
 1. [Arduino IDE](https://www.arduino.cc/en/software) installieren.
 2. Boardverwalter: Paket **"esp32" von Espressif** installieren, Board **"ESP32 Dev Module"** wählen.
-3. Den Ordner [`firmware/esp32-controller/`](../firmware/esp32-controller/) öffnen (`esp32-controller.ino`). Im selben Ordner liegen `webpage.h`, `throttle.h`, `throttle.c`, `wheelie.h` und `wheelie.c` – die werden automatisch mitkompiliert. Keine zusätzlichen Bibliotheken nötig.
+3. Den Ordner [`firmware/esp32-controller/`](../firmware/esp32-controller/) öffnen (`esp32-controller.ino`). Im selben Ordner liegen `webpage.h`, `throttle.h`, `throttle.c`, `wheelie.h`, `wheelie.c`, `swdflash.h` und `swdflash.c` – die werden automatisch mitkompiliert.
+
+**Ohne Arduino IDE:** Eine fertige Datei für Adresse 0x0 lässt sich in Chrome mit [esptool-js](https://espressif.github.io/esptool-js/) aufspielen (Baudrate 460800, Flash Address 0x0, "Erase all" nicht anhaken). So bleiben die Einstellungen erhalten. Keine zusätzlichen Bibliotheken nötig.
 4. Hochladen, seriellen Monitor auf **115200 Baud** stellen.
 
 Beim Start erscheint im seriellen Monitor u. a.:

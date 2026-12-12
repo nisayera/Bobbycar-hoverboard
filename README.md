@@ -20,6 +20,7 @@ Optional gibt es eine **Wheelie-Kontrolle** mit Lagesensor MPU-6050: Sie verhind
 | Fertige Firmware `uartBus #0/#1` geflasht, beide Motoren gemeinsam am Netzteil gefahren | ✅ |
 | Gas-Logik (Filter, Totzone, Rampen, Stufen, Notabschaltung) | ✅ am PC getestet (23 Tests) |
 | ESP32-Sketch mit Handy-Seite | ✅ am PC getestet (Attrappen), Simulator steuert echte Platinen |
+| Platinen-Updates über den ESP32 (SWD, Handy-Seite) | ✅ am PC gegen simulierten GD32 getestet, ⏳ an echter Platine ungetestet |
 | Wheelie-Kontrolle (Lagesensor MPU-6050): Verhindern + Halten | ✅ am PC getestet (Logik mit Physik-Modell, Sketch mit Sensor-Attrappe), ⏳ am echten Fahrzeug ungetestet |
 | Mechanik (Rahmen, Lenkung, Bremse), Akku im Fahrzeug | ⏳ offen |
 
@@ -45,7 +46,8 @@ docs/                      Nachbau-Anleitung (Schritt 1-5) und Protokoll
 firmware/
   throttle/                Gas-Logik in C (hardwareunabhängig) + Tests
   wheelie/                 Wheelie-Kontrolle in C (hardwareunabhängig) + Tests
-  esp32-controller/        Arduino-Sketch für den ESP32 (+ Kopien von Gas-Logik/Wheelie, PC-Test)
+  swdflash/                Platinen per SWD flashen (vom ESP32) + Tests gegen simulierten GD32
+  esp32-controller/        Arduino-Sketch für den ESP32 (+ Kopien von Gas-Logik/Wheelie/SWD-Flasher, PC-Test)
 tools/
   bridge/                  USB-TTL-Adapter im Browser (serielle Konsole, Fahrmodus zum Testen)
   esp32-sim/               ESP32-Simulator am PC, optional mit echten Platinen
