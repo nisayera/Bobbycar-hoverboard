@@ -154,9 +154,24 @@ nav a.on{color:var(--acc);background:#13202b}
   <div class="tilt"><span class="h" style="color:var(--mut);font-size:13px">Neigung jetzt (+ = Front hoch)<br>Sensor: <b id="whimu" style="font-size:13px">-</b></span><b id="whnow">-</b></div>
   <div class="sl"><div class="t">Sensor-Achse nach vorn</div><div class="h">Aufdruck auf dem Modul. Test: Front anheben – die Neigung muss positiv werden.</div>
    <div class="axes"><button data-ax="0">+X</button><button data-ax="1">−X</button><button data-ax="2">+Y</button><button data-ax="3">−Y</button></div></div>
-  <div class="sl"><div class="t">Greift ab<b id="whStartv"></b></div><div class="h">ab dieser Neigung wird vorwärts Leistung weggenommen</div><input type="range" id="whStart" min="10" max="300" step="5"></div>
-  <div class="sl"><div class="t">Leistung 0 bei<b id="whFullv"></b></div><div class="h">bei dieser Neigung bekommt der Antrieb vorwärts nichts mehr</div><input type="range" id="whFull" min="30" max="450" step="5"></div>
-  <div class="sl"><div class="t">Wieder freigeben in<b id="whRecoverv"></b></div><div class="h">nach dem Aufsetzen langsam zurück auf volle Leistung</div><input type="range" id="whRecover" min="100" max="5000" step="100"></div>
+  <div class="sl"><div class="t">Modus</div>
+   <div class="axes" style="grid-template-columns:1fr 1fr"><button data-md="0">Verhindern</button><button data-md="1">Halten</button></div>
+   <div class="h" id="mdh"></div></div>
+  <div id="hold-only">
+   <div class="sl"><div class="t">Zielwinkel<b id="whTargetv"></b></div><div class="h">auf diesem Winkel hält der ESP32 die Front. Muss unter dem Kipppunkt deines Fahrzeugs liegen!</div><input type="range" id="whTarget" min="50" max="600" step="5"></div>
+  </div>
+  <div class="sl"><div class="t" id="whStartl">Greift ab<b id="whStartv"></b></div><div class="h" id="whStarth">ab dieser Neigung wird vorwärts Leistung weggenommen</div><input type="range" id="whStart" min="10" max="300" step="5"></div>
+  <div id="prev-only">
+   <div class="sl"><div class="t">Leistung 0 bei<b id="whFullv"></b></div><div class="h">bei dieser Neigung bekommt der Antrieb vorwärts nichts mehr</div><input type="range" id="whFull" min="30" max="450" step="5"></div>
+  </div>
+  <div class="sl"><div class="t">Wieder freigeben in<b id="whRecoverv"></b></div><div class="h">nach dem Aufsetzen bzw. Überschlag-Schutz langsam zurück auf volle Leistung</div><input type="range" id="whRecover" min="100" max="5000" step="100"></div>
+  <div id="hold-tune">
+   <h2 style="margin-top:18px">Feineinstellung Halten</h2>
+   <div class="sl"><div class="t">Kraft (P)<b id="whKpv"></b></div><div class="h">wie stark auf Abweichung vom Ziel reagiert wird – zu hoch: zittert</div><input type="range" id="whKp" min="0" max="300" step="5"></div>
+   <div class="sl"><div class="t">Nachführen (I)<b id="whKiv"></b></div><div class="h">gleicht bleibende Abweichung aus – zu hoch: schaukelt langsam</div><input type="range" id="whKi" min="0" max="300" step="5"></div>
+   <div class="sl"><div class="t">Dämpfung (D)<b id="whKdv"></b></div><div class="h">bremst schnelles Hochkommen – zu hoch: zittert, zu niedrig: schießt übers Ziel</div><input type="range" id="whKd" min="0" max="100" step="1"></div>
+   <div class="sl"><div class="t">Bremsen beim Überziehen<b id="whBrakev"></b></div><div class="h">0 = nie. Bremst der Motor, speist er in den Akku zurück – manche Akkus schalten dabei ab!</div><input type="range" id="whBrake" min="0" max="300" step="10"></div>
+  </div>
   <button onclick="level()">Waagerecht speichern</button>
   <div class="h" style="color:var(--mut);font-size:12px;margin-top:8px">Fahrzeug auf ebenen Boden stellen, nicht bewegen, dann drücken. Achse/Ein erst mit „Änderungen speichern" übernehmen, dann waagerecht speichern.</div>
  </div>
@@ -209,14 +224,21 @@ nav a.on{color:var(--acc);background:#13202b}
 
 <script>
 const $=id=>document.getElementById(id);
-const F=['gear1','gear2','gear3','reverse','rampUp','rampDown','deadzone','whStart','whFull','whRecover'];
-let whAxis=0;
+const F=['gear1','gear2','gear3','reverse','rampUp','rampDown','deadzone','whStart','whFull','whRecover','whTarget','whKp','whKi','whKd','whBrake'];
+let whAxis=0, whMode=0;
+const WHT={HAELT:'HÄLT'};
 const VMAX=20, ARC=251.3;
 let state={calib:false}, loaded=false, dirty=false, lastOk=0, tt=null;
 function toast(m,bad){const t=$('toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2400);}
-function fmt(id,v){if(id=='whStart'||id=='whFull')return (v/10).toFixed(1)+'°';return (id.indexOf('ramp')==0||id=='whRecover')?(v/1000).toFixed(1)+' s':Math.round(v/10)+' %';}
-function paintAx(){document.querySelectorAll('.axes button').forEach(b=>b.classList.toggle('on',+b.dataset.ax==whAxis));}
-document.querySelectorAll('.axes button').forEach(b=>b.addEventListener('click',()=>{whAxis=+b.dataset.ax;paintAx();setDirty(true);}));
+function fmt(id,v){if(id=='whStart'||id=='whFull'||id=='whTarget')return (v/10).toFixed(1)+'°';if(id=='whKp'||id=='whKi'||id=='whKd')return v;return (id.indexOf('ramp')==0||id=='whRecover')?(v/1000).toFixed(1)+' s':Math.round(v/10)+' %';}
+function paintAx(){document.querySelectorAll('.axes button[data-ax]').forEach(b=>b.classList.toggle('on',+b.dataset.ax==whAxis));}
+document.querySelectorAll('.axes button[data-ax]').forEach(b=>b.addEventListener('click',()=>{whAxis=+b.dataset.ax;paintAx();setDirty(true);}));
+function paintMd(){document.querySelectorAll('.axes button[data-md]').forEach(b=>b.classList.toggle('on',+b.dataset.md==whMode));
+ const h=whMode==1;$('hold-only').style.display=h?'':'none';$('hold-tune').style.display=h?'':'none';$('prev-only').style.display=h?'none':'';
+ $('whStartl').firstChild.textContent=h?'Regler übernimmt ab':'Greift ab';
+ $('whStarth').textContent=h?'ab dieser Neigung regelt der ESP32 auf den Zielwinkel, darunter volle Leistung zum Hochziehen':'ab dieser Neigung wird vorwärts Leistung weggenommen';
+ $('mdh').textContent=h?'Front mit Gas hochziehen, der ESP32 hält sie auf dem Zielwinkel. Dein Gas bleibt die Obergrenze: loslassen = Front kommt runter. Über Ziel + 8° greift der Überschlag-Schutz.':'Hebt die Front ab, wird Leistung weggenommen, bis sie wieder unten ist.';}
+document.querySelectorAll('.axes button[data-md]').forEach(b=>b.addEventListener('click',()=>{whMode=+b.dataset.md;paintMd();setDirty(true);}));
 function setDirty(d){dirty=d;$('savebar').classList.toggle('on',d);}
 F.forEach(id=>$(id).addEventListener('input',()=>{$(id+'v').textContent=fmt(id,+$(id).value);setDirty(true);}));
 ['invLeft','invRight','whOn'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
@@ -225,7 +247,7 @@ document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.p
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id=='t-'+a.dataset.t));window.scrollTo(0,0);}));
 function post(path,data){return fetch(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data||{})}).then(r=>r.json());}
 function fill(s){F.forEach(id=>{if(s[id]===undefined)return;$(id).value=s[id];$(id+'v').textContent=fmt(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;
- $('whOn').checked=!!s.whOn;whAxis=s.whAxis||0;paintAx();}
+ $('whOn').checked=!!s.whOn;whAxis=s.whAxis||0;paintAx();whMode=s.whMode||0;paintMd();}
 function preset(g1,g2,g3,r,up,dn){[['gear1',g1],['gear2',g2],['gear3',g3],['reverse',r],['rampUp',up],['rampDown',dn]].forEach(([id,v])=>{$(id).value=v;$(id+'v').textContent=fmt(id,v);});setDirty(true);toast('Profil gewählt – jetzt speichern');}
 function fresh(t){return t.age<1000;}
 async function poll(){
@@ -245,8 +267,8 @@ async function poll(){
   $('pend').style.display=d.pending?'block':'none';
   // Wheelie
   const wh=d.wh;
-  if(wh){const on=wh.st!='AUS';$('whbox').style.display=on?'flex':'none';$('whst').textContent=wh.st;
-   const wc=wh.st=='BEREIT'?'var(--ok)':(wh.st=='GREIFT'?'var(--warn)':'var(--bad)');$('whst').style.color=wc;
+  if(wh){const on=wh.st!='AUS';$('whbox').style.display=on?'flex':'none';$('whst').textContent=WHT[wh.st]||wh.st;
+   const wc=wh.st=='BEREIT'?'var(--ok)':(wh.st=='GREIFT'?'var(--warn)':(wh.st=='HAELT'?'var(--acc)':'var(--bad)'));$('whst').style.color=wc;
    $('whlim').style.width=(wh.limit/10)+'%';$('whlim').style.background=wh.limit>=999?'var(--ok)':(wh.limit>300?'var(--warn)':'var(--bad)');
    $('whpitch').textContent=wh.imu?wh.pitch.toFixed(1)+'°':'-';$('whnow').textContent=wh.imu?(wh.pitch>0?'+':'')+wh.pitch.toFixed(1)+'°':'-';
    $('whimu').textContent=wh.imu?'ok':'nicht gefunden';$('whimu').style.color=wh.imu?'var(--ok)':'var(--bad)';}
@@ -263,7 +285,7 @@ async function poll(){
  }catch(e){if(Date.now()-lastOk>1500){$('mode').textContent='KEINE VERBINDUNG';$('mode').style.color='var(--bad)';$('dot').style.background='var(--bad)';}}
 }
 setInterval(poll,400);poll();
-async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;
+async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;d.whMode=whMode;
  try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
 async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
 async function level(){try{const r=await post('/api/level');toast(r.msg||'',!r.ok);}catch(e){toast('keine Verbindung',1);}}

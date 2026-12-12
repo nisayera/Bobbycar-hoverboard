@@ -16,6 +16,12 @@ void wheelie_default_config(wheelie_config_t *c)
     c->filter_tau_s      = 2.5f;
     c->imu_timeout_ms    = 200;
     c->imu_lost_permille = 400;
+    c->mode              = WH_MODE_PREVENT;
+    c->target_deg        = 15.0f;
+    c->kp                = 60.0f;
+    c->ki                = 60.0f;
+    c->kd                = 12.0f;
+    c->brake_permille    = 0;
 }
 
 void wheelie_init(wheelie_state_t *s, const wheelie_config_t *c)
@@ -49,6 +55,7 @@ const char *wheelie_status_text(wheelie_status_t st)
     case WH_ACTIVE:   return "GREIFT";
     case WH_TIPPED:   return "UMGEKIPPT";
     case WH_IMU_LOST: return "SENSOR WEG";
+    case WH_HOLDING:  return "HAELT";
     }
     return "?";
 }
@@ -93,13 +100,42 @@ static void measure(wheelie_state_t *s, const wheelie_imu_t *m, bool standstill,
     s->pitch = s->angle - s->offset;
 }
 
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+/* Begrenzung aus der Neigung (plus Vorhersage) zwischen start und full, mit langsamer Freigabe. */
+static void update_limit(wheelie_state_t *s, float start, float full, float recover_step)
+{
+    float pred = s->pitch + (s->rate > 0.0f ? s->rate * s->cfg->lookahead_s : 0.0f);
+    float target;
+    if (pred <= start)                     target = 1000.0f;
+    else if (pred >= full || full <= start) target = 0.0f;
+    else                                   target = 1000.0f * (full - pred) / (full - start);
+
+    if (s->pitch > start) {
+        /* Front ist ueber der Schwelle: Begrenzung nicht nur halten, sondern weiter senken, bis die
+         * Front wieder unten ist (sonst pendelt sich ein kleiner Dauer-Wheelie zwischen start und full ein). */
+        float down = s->limit - recover_step;
+        if (down < 0.0f) down = 0.0f;
+        if (down < target) target = down;
+    }
+    if (target < s->limit) {
+        s->limit = target;                             /* sofort runter */
+    } else {
+        s->limit += recover_step;                      /* langsam wieder frei */
+        if (s->limit > target) s->limit = target;
+    }
+}
+
+static int16_t finish(wheelie_state_t *s, int16_t out) { s->last_out = out; return out; }
+
 int16_t wheelie_update(wheelie_state_t *s, const wheelie_imu_t *imu, int16_t cmd,
                        bool standstill, float wheel_acc_g, uint16_t dt_ms)
 {
     const wheelie_config_t *c = s->cfg;
     float dt = dt_ms / 1000.0f;
-    float target, pred, recover_step;
+    float recover_step, tip;
     bool  valid = false;
+    bool  hold = c->mode == WH_MODE_HOLD;
 
     if (imu) {
         valid = isfinite(imu->ax) && isfinite(imu->ay) && isfinite(imu->az) &&
@@ -114,18 +150,20 @@ int16_t wheelie_update(wheelie_state_t *s, const wheelie_imu_t *imu, int16_t cmd
     }
 
     if (!c->enabled) {
-        s->status = WH_OFF;
-        s->limit  = 1000.0f;
-        s->tipped = false;
-        return cmd;
+        s->status  = WH_OFF;
+        s->limit   = 1000.0f;
+        s->tipped  = false;
+        s->holding = false;
+        return finish(s, cmd);
     }
 
     recover_step = c->recover_ms ? 1000.0f * dt_ms / c->recover_ms : 1000.0f;
 
     if (!s->have || s->bad_ms > c->imu_timeout_ms) {
         /* Sensor fehlt: in 1 s auf die Notbegrenzung herunter, nie hoch. */
-        s->status = s->have ? WH_IMU_LOST : WH_NO_IMU;
-        s->tipped = false;
+        s->status  = s->have ? WH_IMU_LOST : WH_NO_IMU;
+        s->tipped  = false;
+        s->holding = false;
         if (s->limit > c->imu_lost_permille) {
             s->limit -= 1.0f * dt_ms;                      /* 1000 Promille pro Sekunde */
             if (s->limit < c->imu_lost_permille) s->limit = c->imu_lost_permille;
@@ -133,35 +171,48 @@ int16_t wheelie_update(wheelie_state_t *s, const wheelie_imu_t *imu, int16_t cmd
             s->limit += recover_step;
             if (s->limit > c->imu_lost_permille) s->limit = c->imu_lost_permille;
         }
-    } else {
-        /* Umgekippt: halten, bis das Fahrzeug wieder normal steht. */
-        if (fabsf(s->pitch) > c->tip_deg) s->tipped = true;
-        else if (s->tipped && fabsf(s->pitch) < c->start_deg) s->tipped = false;
-
-        if (s->tipped) {
-            s->status = WH_TIPPED;
-            s->limit  = 0.0f;
-            return 0;
-        }
-
-        pred = s->pitch + (s->rate > 0.0f ? s->rate * c->lookahead_s : 0.0f);
-        if (pred <= c->start_deg) {
-            target = 1000.0f;
-        } else if (pred >= c->full_deg || c->full_deg <= c->start_deg) {
-            target = 0.0f;
-        } else {
-            target = 1000.0f * (c->full_deg - pred) / (c->full_deg - c->start_deg);
-        }
-
-        if (target < s->limit) {
-            s->limit = target;                             /* sofort runter */
-        } else {
-            s->limit += recover_step;                      /* langsam wieder frei */
-            if (s->limit > target) s->limit = target;
-        }
-        s->status = (s->limit < 999.0f) ? WH_ACTIVE : WH_READY;
+        return finish(s, (cmd > 0 && cmd > (int16_t)s->limit) ? (int16_t)s->limit : cmd);
     }
 
-    if (cmd > 0 && cmd > (int16_t)s->limit) return (int16_t)s->limit;
-    return cmd;
+    /* Umgekippt: halten, bis das Fahrzeug wieder normal steht. */
+    tip = hold ? fminf(WH_HOLD_TIP_MAX, c->target_deg + WH_HOLD_TIP_MARGIN) : c->tip_deg;
+    if (fabsf(s->pitch) > tip) s->tipped = true;
+    else if (s->tipped && fabsf(s->pitch) < c->start_deg) s->tipped = false;
+    if (s->tipped) {
+        s->status  = WH_TIPPED;
+        s->limit   = 0.0f;
+        s->holding = false;
+        return finish(s, 0);
+    }
+
+    if (!hold) {
+        update_limit(s, c->start_deg, c->full_deg, recover_step);
+        s->holding = false;
+        s->status = (s->limit < 999.0f) ? WH_ACTIVE : WH_READY;
+        return finish(s, (cmd > 0 && cmd > (int16_t)s->limit) ? (int16_t)s->limit : cmd);
+    }
+
+    /* ---- Modus Halten ---- */
+    update_limit(s, c->target_deg + WH_HOLD_PROT_START, c->target_deg + WH_HOLD_PROT_FULL, recover_step);
+
+    if (cmd > 0 && s->pitch >= c->start_deg) {
+        float e = c->target_deg - s->pitch;            /* + = Front zu tief -> mehr Leistung */
+        float lo = -(float)c->brake_permille;
+        float u;
+        if (!s->holding) {
+            s->holding = true;
+            s->integ = 0.0f;                           /* Regler startet bei 0, P- und D-Anteil bremsen den Aufstieg */
+        }
+        if (fabsf(e) < 5.0f)                           /* nur nahe am Ziel nachfuehren (kein Aufladen beim Hochziehen) */
+            s->integ = clampf(s->integ + c->ki * e * dt, lo, 1000.0f);
+        u = clampf(s->integ + c->kp * e - c->kd * s->rate, lo, 1000.0f);
+        if (u > cmd) u = cmd;                          /* Gas ist die Obergrenze */
+        if (u > s->limit) u = s->limit;                /* Ueberschlag-Schutz */
+        s->status = WH_HOLDING;
+        return finish(s, (int16_t)lroundf(u));
+    }
+
+    s->holding = false;
+    s->status = (s->limit < 999.0f) ? WH_ACTIVE : WH_READY;
+    return finish(s, (cmd > 0 && cmd > (int16_t)s->limit) ? (int16_t)s->limit : cmd);
 }

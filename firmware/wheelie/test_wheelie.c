@@ -50,6 +50,135 @@ static void fresh(bool on)
     pitch_now = 0.0f; mount = 0.0f; bias = 0.0f;
 }
 
+/* Physik-Modell eines Fahrzeugs mit Antrieb hinten (Pendel um die Hinterachse):
+ *   Neigung'' = A * Leistung - B * sin(Kipppunkt - Neigung) - D * Neigung'
+ * Front auf dem Boden: Neigung >= 0. Mit A=500, B=300, Kipppunkt 40 Grad hebt die Front ab ca. 39 %
+ * Leistung ab, 15 Grad halten braucht ca. 25 %. Kreisel bekommt etwas Rauschen. */
+static float ph_rate = 0.0f;
+static int16_t min_out, max_over;   /* kleinster Ausgang, groesste Ueberschreitung des Gases */
+static float ph_min, ph_max, ph_sum; static int ph_n;
+static unsigned rnd = 12345;
+static float noise(void) { rnd = rnd * 1103515245u + 12345u; return ((rnd >> 16) % 1000) / 1000.0f - 0.5f; }
+
+static void phys(int16_t cmd, int ms)
+{
+    for (int t = 0; t < ms; t += 20) {
+        wheelie_imu_t m = imu_at(pitch_now, ph_rate + noise() * 2.0f, 0);
+        m.ax += noise() * 0.02f;
+        last = wheelie_update(&st, &m, cmd, false, 0, 20);
+        if (last < min_out) min_out = last;
+        if (cmd >= 0 && last - cmd > max_over) max_over = (int16_t)(last - cmd);
+        float acc = 500.0f * last / 1000.0f - 300.0f * sinf((40.0f - pitch_now) / 57.29578f) - 2.0f * ph_rate;
+        ph_rate += acc * 0.02f;
+        pitch_now += ph_rate * 0.02f;
+        if (pitch_now <= 0.0f) { pitch_now = 0.0f; if (ph_rate < 0) ph_rate = 0; }
+        if (pitch_now >= 90.0f) { pitch_now = 90.0f; if (ph_rate > 0) ph_rate = 0; }   /* liegt auf dem Ruecken */
+        if (t >= ms / 2) { if (pitch_now < ph_min) ph_min = pitch_now; if (pitch_now > ph_max) ph_max = pitch_now; ph_sum += pitch_now; ph_n++; }
+    }
+}
+
+static void hold_fresh(float target)
+{
+    fresh(true);
+    cfg.mode = WH_MODE_HOLD;
+    cfg.target_deg = target;
+    ph_rate = 0; min_out = 0; max_over = 0;
+    run(0, 0, 500, true, 0, 0);
+}
+
+static void stats_reset(void) { ph_min = 999; ph_max = -999; ph_sum = 0; ph_n = 0; }
+
+static void holdtests(void)
+{
+    char msg[120];
+    static const float targets[] = {15.0f, 25.0f, 35.0f};
+
+    for (int i = 0; i < 3; i++) {
+        float tg = targets[i];
+        hold_fresh(tg);
+        phys(1000, 1000);
+        stats_reset();
+        phys(1000, 6000);
+        snprintf(msg, sizeof msg, "Halten %.0f Grad, Vollgas: Front bleibt bei %.0f +-2 Grad (%.1f..%.1f)", tg, tg, ph_min, ph_max);
+        CHECK(ph_min > tg - 2.0f && ph_max < tg + 2.0f && st.status == WH_HOLDING, msg);
+    }
+    CHECK(max_over == 0, "Halten: Ausgang nie hoeher als das Gas");
+    CHECK(min_out >= 0, "Halten ohne Bremse: Ausgang nie negativ");
+
+    hold_fresh(15.0f);
+    phys(500, 1000);
+    stats_reset();
+    phys(500, 6000);
+    CHECK(ph_min > 13.0f && ph_max < 17.0f, "Halten mit halbem Gas: Front bleibt bei 15 Grad");
+
+    hold_fresh(15.0f);
+    stats_reset();
+    phys(300, 4000);
+    CHECK(ph_max < 2.0f && max_over == 0, "zu wenig Gas (30 %): Front kommt nicht hoch, Gas bleibt Obergrenze");
+
+    hold_fresh(15.0f);
+    phys(1000, 4000);
+    phys(0, 2500);
+    CHECK(pitch_now == 0.0f && last == 0 && st.status == WH_READY, "Gas los: Front kommt runter, Ausgang 0");
+
+    hold_fresh(15.0f);
+    phys(1000, 4000);
+    ph_rate += 60.0f;                                /* Stoss: Front schnellt hoch */
+    stats_reset();
+    phys(1000, 4000);
+    CHECK(st.status == WH_HOLDING && ph_max < 15.0f + WH_HOLD_PROT_FULL && fabsf(pitch_now - 15.0f) < 2.0f,
+          "Stoss nach oben (60 Grad/s): faengt sich, kein Ueberschlag");
+
+    /* Ueberschlag-Schutz */
+    hold_fresh(15.0f);
+    run(1000, 31.0f, 1000, false, 0, 0);            /* von Hand auf 31 Grad gedrueckt */
+    run(1000, 0, 500, false, 0, 0);
+    CHECK(last == 0, "Halten: Front 16 Grad ueber Ziel -> Schutz, vorwaerts 0");
+
+    /* Kippwinkel richtet sich nach dem Ziel */
+    hold_fresh(55.0f);
+    run(0, 70.0f, 1000, false, 0, 0);
+    run(0, 0, 500, false, 0, 0);
+    CHECK(st.status != WH_TIPPED, "Ziel 55 Grad: 70 Grad gilt noch nicht als umgekippt");
+    run(0, 16.0f, 1000, false, 0, 0);
+    run(0, 0, 500, false, 0, 0);
+    CHECK(st.status == WH_TIPPED, "Ziel 55 Grad: ueber 80 Grad umgekippt");
+
+    /* nahe am Kipppunkt (Modell: 40 Grad) ohne Bremse nicht zu halten - mit Bremse schon */
+    hold_fresh(38.0f);
+    phys(1000, 6000);
+    CHECK(st.status == WH_TIPPED, "Ziel 38 Grad (Kipppunkt 40) ohne Bremse: ueberschlaegt sich -> Motoren 0");
+    hold_fresh(38.0f);
+    cfg.brake_permille = 300;
+    phys(1000, 1000);
+    stats_reset();
+    phys(1000, 6000);
+    CHECK(ph_min > 36.0f && ph_max < 40.0f, "Ziel 38 Grad mit Bremse 30 %: wird gehalten");
+
+    /* Bremse */
+    hold_fresh(15.0f);
+    cfg.brake_permille = 300;
+    phys(1000, 4000);
+    ph_rate += 60.0f;
+    phys(1000, 3000);
+    CHECK(min_out < 0 && min_out >= -300 && fabsf(pitch_now - 15.0f) < 2.0f, "mit Bremse 30 %: bremst beim Ueberziehen, hoechstens 30 %");
+
+    /* Modus Verhindern mit demselben (sehr kraeftigen) Modell und Dauer-Vollgas: Front bleibt unter
+     * "Leistung 0 bei" und kommt immer wieder runter (kein Dauer-Wheelie) */
+    fresh(true);
+    ph_rate = 0;
+    stats_reset();
+    phys(1000, 4000);
+    snprintf(msg, sizeof msg, "Verhindern, Dauer-Vollgas: Spitze %.1f < 12 Grad, Mittel %.1f < 5 Grad, setzt auf (min %.1f)",
+             ph_max, ph_sum / ph_n, ph_min);
+    CHECK(ph_max < 12.0f && ph_sum / ph_n < 5.0f && ph_min < 0.5f, msg);
+
+    /* rueckwaerts im Modus Halten unveraendert */
+    hold_fresh(15.0f);
+    run(-500, 0, 500, false, 0, 0);
+    CHECK(last == -500, "Halten: rueckwaerts unveraendert");
+}
+
 int main(void)
 {
     /* 1. Aus: reicht alles durch, auch ohne Sensor */
@@ -175,6 +304,9 @@ int main(void)
         last = wheelie_update(&st, &m, 1000, false, 0, 20);
     }
     CHECK(last == 0 && fabsf(st.pitch - 14.0f) < 0.5f, "Achse -Y nach vorn: 14 Grad erkannt, vorwaerts 0");
+
+    /* ================= Modus Halten (mit einfachem Physik-Modell) ================= */
+    holdtests();
 
     printf("%s\n", fails ? "FEHLGESCHLAGEN" : "ALLE TESTS BESTANDEN");
     return fails;

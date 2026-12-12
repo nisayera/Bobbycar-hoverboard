@@ -43,7 +43,8 @@ int sim_shift_speed_max(void) { return cfg.shift_speed_max; }
 static wheelie_config_t wcfg;
 static wheelie_state_t wst;
 
-void sim_wh_apply(int on, int axis, int start_d10, int full_d10, int recover_ms, int offset_d100, int restart)
+void sim_wh_apply(int on, int axis, int start_d10, int full_d10, int recover_ms, int offset_d100, int restart,
+                  int mode, int target_d10, int kp, int ki, int kd, int brake)
 {
     wheelie_default_config(&wcfg);
     wcfg.enabled = on != 0;
@@ -51,6 +52,11 @@ void sim_wh_apply(int on, int axis, int start_d10, int full_d10, int recover_ms,
     wcfg.start_deg = start_d10 / 10.0f;
     wcfg.full_deg = full_d10 / 10.0f;
     wcfg.recover_ms = (uint16_t)recover_ms;
+    wcfg.mode = (uint8_t)mode;
+    wcfg.target_deg = target_d10 / 10.0f;
+    wcfg.kp = (float)kp; wcfg.ki = (float)ki; wcfg.kd = (float)kd;
+    wcfg.brake_permille = (uint16_t)brake;
+    if (wcfg.mode == WH_MODE_HOLD && wcfg.start_deg > wcfg.target_deg - 2.0f) wcfg.start_deg = wcfg.target_deg - 2.0f;
     if (restart) wheelie_init(&wst, &wcfg);
     wheelie_set_offset(&wst, offset_d100 / 100.0f);
 }

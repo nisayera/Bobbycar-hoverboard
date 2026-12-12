@@ -24,6 +24,7 @@ Benoetigt: python3 und einen C-Compiler (cc), auf dem Mac aus den Xcode Command 
 import argparse
 import ctypes
 import json
+import math
 import os
 import re
 import secrets
@@ -73,7 +74,7 @@ def load_throttle():
     return L
 
 
-WH_TEXT = {0: "AUS", 1: "KEIN SENSOR", 2: "BEREIT", 3: "GREIFT", 4: "UMGEKIPPT", 5: "SENSOR WEG"}
+WH_TEXT = {0: "AUS", 1: "KEIN SENSOR", 2: "BEREIT", 3: "GREIFT", 4: "UMGEKIPPT", 5: "SENSOR WEG", 6: "HAELT"}
 
 
 def load_page():
@@ -104,11 +105,14 @@ SIM_PANEL = r"""
   <button style="margin:0;padding:10px 4px;font-size:13px" onclick="setTilt(0)">Eben</button><button style="margin:0;padding:10px 4px;font-size:13px" onclick="setTilt(80)">Wheelie 8&deg;</button>
   <button style="margin:0;padding:10px 4px;font-size:13px" id="imub" onclick="simImu=!simImu;paint()">Sensor ab</button>
  </div>
+ <button style="margin:6px 0 0;padding:10px 4px;font-size:13px" id="physb" onclick="simPhys=!simPhys;paint()">Physik aus</button>
+ <div style="color:#8a93a3;font-size:11px;margin-top:4px">Physik an: Neigung kommt aus einem einfachen Modell (Kipppunkt 40&deg;) und reagiert auf die Leistung – zum Ausprobieren von &bdquo;Halten&ldquo;.</div>
 </div>
 <script>
-let simGear=1, simRev=false, simImu=true;
+let simGear=1, simRev=false, simImu=true, simPhys=false;
 function paint(){[0,1,2].forEach(i=>document.getElementById('g'+i).style.background=i==simGear?'#6d4fd6':'');document.getElementById('gr').style.background=simRev?'#b45309':'';
- document.getElementById('imub').style.background=simImu?'':'#b45309';document.getElementById('imub').textContent=simImu?'Sensor ab':'Sensor dran';}
+ document.getElementById('imub').style.background=simImu?'':'#b45309';document.getElementById('imub').textContent=simImu?'Sensor ab':'Sensor dran';
+ document.getElementById('physb').style.background=simPhys?'#6d4fd6':'';document.getElementById('physb').textContent=simPhys?'Physik an':'Physik aus';}
 function setTilt(v){document.getElementById('tilt').value=v;document.getElementById('tiltv').textContent=(v/10).toFixed(1)+'\u00b0';}
 document.getElementById('tilt').addEventListener('input',e=>setTilt(+e.target.value));
 function setMv(v){document.getElementById('mv').value=v;document.getElementById('mvv').textContent=v+' mV';}
@@ -117,8 +121,8 @@ document.getElementById('mv').addEventListener('input',e=>document.getElementByI
 paint();
 document.getElementById('simslot').appendChild(document.getElementById('simcard'));
 setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
- body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:simRev?1:0,tilt:document.getElementById('tilt').value,imu:simImu?1:0})})
- .then(r=>r.json()).then(d=>{document.getElementById('simhw').textContent=d.hw;}).catch(()=>{});},100);
+ body:new URLSearchParams({mv:document.getElementById('mv').value,gear:simGear,rev:simRev?1:0,tilt:document.getElementById('tilt').value,imu:simImu?1:0,phys:simPhys?1:0})})
+ .then(r=>r.json()).then(d=>{document.getElementById('simhw').textContent=d.hw;if(simPhys)setTilt(d.tilt);}).catch(()=>{});},100);
 </script>
 """
 
@@ -126,10 +130,12 @@ setInterval(()=>{fetch('/api/sim',{method:'POST',headers:{'Content-Type':'applic
 # ---------------- Einstellungen (wie im Sketch) ----------------
 DEFAULTS = {"gear1": 500, "gear2": 750, "gear3": 1000, "reverse": 500, "rampUp": 1500, "rampDown": 800,
             "deadzone": 50, "idleRaw": 518, "fullRaw": 2606, "invLeft": 0, "invRight": 1, "wifiPass": "",
-            "whOn": 0, "whAxis": 0, "whStart": 40, "whFull": 120, "whRecover": 800, "whOffset": 0}
+            "whOn": 0, "whAxis": 0, "whStart": 40, "whFull": 120, "whRecover": 800, "whOffset": 0,
+            "whMode": 0, "whTarget": 150, "whKp": 60, "whKi": 60, "whKd": 12, "whBrake": 0}
 LIMITS = {"gear1": (50, 1000), "gear2": (50, 1000), "gear3": (50, 1000), "reverse": (50, 1000),
           "rampUp": (200, 10000), "rampDown": (100, 5000), "deadzone": (0, 200),
-          "whAxis": (0, 3), "whStart": (10, 300), "whFull": (30, 450), "whRecover": (100, 5000)}
+          "whAxis": (0, 3), "whStart": (10, 300), "whFull": (30, 450), "whRecover": (100, 5000),
+          "whTarget": (50, 600), "whKp": (0, 300), "whKi": (0, 300), "whKd": (0, 100), "whBrake": (0, 300)}
 
 
 def clamp(v, lo, hi):
@@ -162,6 +168,9 @@ class Sim:
         self.tilt = 0          # Zehntel Grad
         self.tilt_last = 0
         self.imu = True
+        self.physics = False   # Neigung aus einem einfachen Fahrzeug-Modell statt vom Regler
+        self.ph_p = 0.0
+        self.ph_r = 0.0
         self.apply(restart=True)
         L.sim_restart()
 
@@ -174,8 +183,12 @@ class Sim:
         s["whFull"] = clamp(s["whFull"], s["whStart"] + 20, 450)
         self.L.sim_apply(s["gear1"], s["gear2"], s["gear3"], s["reverse"], s["rampUp"], s["rampDown"],
                          s["deadzone"], s["idleRaw"], s["fullRaw"])
-        self.L.sim_wh_apply(s["whOn"], s["whAxis"], s["whStart"], s["whFull"], s["whRecover"], s["whOffset"],
-                            1 if restart else 0)
+        self.wh_apply(1 if restart else 0)
+
+    def wh_apply(self, restart):
+        s = self.S
+        self.L.sim_wh_apply(s["whOn"], s["whAxis"], s["whStart"], s["whFull"], s["whRecover"], s["whOffset"], restart,
+                            s["whMode"], s["whTarget"], s["whKp"], s["whKi"], s["whKd"], s["whBrake"])
 
     # ---- Regelschleife 50 Hz ----
     def loop(self):
@@ -200,9 +213,13 @@ class Sim:
                 else:
                     self.out = self.L.sim_update(self.raw, 1 if self.rev else 0, self.gear, speed_abs, dt)
                 rate = int((self.tilt - self.tilt_last) * 1000 / max(dt, 1))
+                if self.physics:
+                    rate = int(self.ph_r * 10)
                 self.tilt_last = self.tilt
                 still = self.out == 0 and speed_abs <= self.L.sim_shift_speed_max()
                 self.out = self.L.sim_wh_update(self.out, 1 if self.imu else 0, self.tilt, rate, 1 if still else 0, dt)
+                if self.physics:
+                    self.step_physics(dt / 1000.0)
                 sp = [(-self.out if self.S["invLeft"] else self.out), (-self.out if self.S["invRight"] else self.out)]
             n += 1
             if self.link is not None:
@@ -215,6 +232,20 @@ class Sim:
                         pass
             else:
                 self.simulate(sp, dt / 1000.0)
+
+    def step_physics(self, dt):
+        # Pendel um die Hinterachse: Kipppunkt 40 Grad, ab ca. 39 % Leistung hebt die Front ab
+        # (dasselbe Modell wie in firmware/wheelie/test_wheelie.c - echte Fahrzeuge sind anders!)
+        acc = 500.0 * self.out / 1000.0 - 300.0 * math.sin(math.radians(40.0 - self.ph_p)) - 2.0 * self.ph_r
+        self.ph_r += acc * dt
+        self.ph_p += self.ph_r * dt
+        if self.ph_p <= 0.0:
+            self.ph_p = 0.0
+            self.ph_r = max(0.0, self.ph_r)
+        if self.ph_p >= 90.0:
+            self.ph_p = 90.0
+            self.ph_r = min(0.0, self.ph_r)
+        self.tilt = int(self.ph_p * 10)
 
     def simulate(self, sp, dt):
         # einfache Motor-Attrappe: Drehzahl folgt dem Sollwert, Spannung sackt unter Last etwas ab
@@ -274,7 +305,7 @@ class Sim:
                         self.S[k] = clamp(int(a[k]), lo, hi)
                     except ValueError:
                         pass
-            for k in ("invLeft", "invRight", "whOn"):
+            for k in ("invLeft", "invRight", "whOn", "whMode"):
                 if k in a:
                     self.S[k] = 1 if a[k] not in ("0", "") else 0
             self.save()
@@ -317,8 +348,7 @@ class Sim:
                 return {"ok": False, "msg": "kein Sensor oder Fahrzeug bewegt sich"}
             self.S["whOffset"] = clamp(off, -3000, 3000)
             self.save()
-            self.L.sim_wh_apply(self.S["whOn"], self.S["whAxis"], self.S["whStart"], self.S["whFull"],
-                                self.S["whRecover"], self.S["whOffset"], 0)
+            self.wh_apply(0)
         return {"ok": True, "msg": "waagerecht gespeichert"}
 
     def defaults(self):
@@ -439,7 +469,12 @@ def make_handler(sim, page, key=None):
                     try:
                         sim.mv = clamp(int(a.get("mv", 418)), 0, 3300)
                         sim.gear = clamp(int(a.get("gear", 1)), 0, 2)
-                        sim.tilt = clamp(int(a.get("tilt", 0)), -900, 900)
+                        phys = a.get("phys") == "1"
+                        if not phys:
+                            sim.tilt = clamp(int(a.get("tilt", 0)), -900, 900)
+                        elif not sim.physics:
+                            sim.ph_p, sim.ph_r = max(0.0, sim.tilt / 10.0), 0.0
+                        sim.physics = phys
                     except ValueError:
                         pass
                     sim.rev = a.get("rev") == "1"
@@ -449,7 +484,7 @@ def make_handler(sim, page, key=None):
                     hw = "Modus: reine Simulation (keine Hardware)"
                 else:
                     hw = "Modus: ECHTE PLATINEN ueber %s (%s)" % (sim.link.path or "?", "verbunden" if sim.link.fd is not None else "nicht verbunden")
-                return self._json({"ok": True, "hw": hw})
+                return self._json({"ok": True, "hw": hw, "tilt": sim.tilt})
             self._send(404, "nicht gefunden", "text/plain")
     return H
 

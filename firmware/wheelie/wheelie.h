@@ -1,8 +1,13 @@
 /*
  * wheelie.h - Wheelie-Kontrolle (Anti-Wheelie) fuer das Hoverboard-Fahrzeug
  *
- * Hebt beim Gasgeben die Front ab, nimmt diese Logik vorwaerts Leistung weg, bis die Front wieder
- * unten ist. Grundlage ist der Neigungswinkel (Pitch) aus einem Lagesensor (MPU-6050):
+ * Zwei Modi:
+ *   WH_MODE_PREVENT (Verhindern): Hebt beim Gasgeben die Front ab, wird vorwaerts Leistung weggenommen,
+ *                   bis die Front wieder unten ist.
+ *   WH_MODE_HOLD    (Halten): Der Fahrer zieht die Front mit Gas hoch, ab start_deg regelt die Logik
+ *                   (PID) die Leistung so, dass die Front auf target_deg bleibt. Das Gas ist dabei immer
+ *                   die Obergrenze: loslassen = Front kommt runter. Ueber target + 8 Grad greift der
+ *                   Ueberschlag-Schutz wie beim Verhindern. Grundlage ist der Neigungswinkel (Pitch) aus einem Lagesensor (MPU-6050):
  * Beschleunigungssensor + Drehratensensor, zusammengefuehrt mit einem Komplementaerfilter.
  *
  * Hardwareunabhaengig (Fliesskomma, fuer den ESP32 und den PC). Das Auslesen des Sensors macht
@@ -12,7 +17,7 @@
  *   cmd = throttle_update(...);                         // -1000..1000 aus der Gas-Logik
  *   cmd = wheelie_update(&w, imu_ok ? &imu : NULL, cmd, stillstand, wheel_acc_g, dt_ms);
  *
- * Verhalten:
+ * Verhalten (Modus Verhindern):
  *   - Neigung (plus Vorhersage aus der Drehrate) unter start_deg: keine Begrenzung.
  *   - zwischen start_deg und full_deg: Vorwaerts-Sollwert wird linear bis auf 0 begrenzt.
  *   - Begrenzung greift sofort, wird danach in recover_ms wieder freigegeben (kein erneutes Aufsteigen).
@@ -34,6 +39,15 @@ extern "C" {
 /* Welche Sensor-Achse zeigt in Fahrtrichtung (Sensor flach, Bauteilseite nach oben). */
 typedef enum { WH_AXIS_PX = 0, WH_AXIS_NX = 1, WH_AXIS_PY = 2, WH_AXIS_NY = 3 } wheelie_axis_t;
 
+typedef enum { WH_MODE_PREVENT = 0, WH_MODE_HOLD = 1 } wheelie_mode_t;
+
+/* Ueberschlag-Schutz im Modus Halten: ab target + HOLD_PROT_START wird begrenzt, bei
+ * target + HOLD_PROT_FULL ist vorwaerts 0, ab target + HOLD_TIP_MARGIN gilt es als umgekippt. */
+#define WH_HOLD_PROT_START  8.0f
+#define WH_HOLD_PROT_FULL   15.0f
+#define WH_HOLD_TIP_MARGIN  25.0f
+#define WH_HOLD_TIP_MAX     85.0f
+
 typedef struct {
     bool     enabled;
     uint8_t  axis;              /* wheelie_axis_t                                        */
@@ -45,6 +59,13 @@ typedef struct {
     float    filter_tau_s;      /* Zeitkonstante Komplementaerfilter (groesser = Kreisel zaehlt mehr) */
     uint16_t imu_timeout_ms;    /* so lange ohne gueltige Messung -> Sensor gilt als ausgefallen */
     uint16_t imu_lost_permille; /* Begrenzung bei fehlendem/ausgefallenem Sensor          */
+    /* Modus Halten */
+    uint8_t  mode;              /* wheelie_mode_t                                        */
+    float    target_deg;        /* Zielwinkel                                            */
+    float    kp;                /* Promille pro Grad Abweichung                          */
+    float    ki;                /* Promille pro Grad und Sekunde                         */
+    float    kd;                /* Promille pro Grad/s Drehrate (Daempfung)              */
+    uint16_t brake_permille;    /* so viel darf gebremst werden, wenn die Front zu hoch ist (0 = nie) */
 } wheelie_config_t;
 
 typedef struct {
@@ -58,7 +79,8 @@ typedef enum {
     WH_READY = 2,      /* Sensor ok, keine Begrenzung           */
     WH_ACTIVE = 3,     /* begrenzt gerade (Front hoch)          */
     WH_TIPPED = 4,     /* umgekippt: Motoren 0                  */
-    WH_IMU_LOST = 5    /* Sensor waehrend des Betriebs verloren */
+    WH_IMU_LOST = 5,   /* Sensor waehrend des Betriebs verloren */
+    WH_HOLDING = 6     /* Modus Halten: regelt gerade auf den Zielwinkel */
 } wheelie_status_t;
 
 typedef struct {
@@ -72,6 +94,9 @@ typedef struct {
     float    limit;             /* aktuelle Begrenzung vorwaerts, 0..1000 */
     uint32_t bad_ms;            /* Zeit ohne gueltige Messung             */
     bool     tipped;
+    bool     holding;           /* Modus Halten: Regler aktiv             */
+    float    integ;             /* Integralanteil, Promille               */
+    int16_t  last_out;
     wheelie_status_t status;
 } wheelie_state_t;
 

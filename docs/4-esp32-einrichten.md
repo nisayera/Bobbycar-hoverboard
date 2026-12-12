@@ -17,7 +17,7 @@ esp32-controller gestartet: Gas erst loslassen, dann Freigabe nach 0,5 s
 
 Danach alle 0,5 s eine Statuszeile, z. B. `RUN gas_adc=520 stufe=2 rueck=0 soll=0 | #0 31.0V 0.10A v=0.00 | wheelie AUS 0.0 Grad`.
 
-**Update von einer älteren Version:** Die gespeicherten Einstellungen (Stufen, Rampen, Kalibrierung, WLAN-Passwort) werden übernommen, die Wheelie-Kontrolle startet ausgeschaltet.
+**Update von einer älteren Version:** Die gespeicherten Einstellungen (Stufen, Rampen, Kalibrierung, WLAN-Passwort, Wheelie-Einstellungen) werden übernommen. Die Wheelie-Kontrolle bzw. der Modus Halten startet ausgeschaltet.
 
 ## Handy-Seite
 
@@ -56,6 +56,6 @@ sh tools/run-tests.sh
 | Rückwärts | Maximal 50 %, Richtungswechsel nur im Stillstand |
 | Schalter | Entprellt (50 ms) |
 | ESP32-Ausfall | Bekommen die Platinen 500 ms lang keinen Befehl, stoppen sie von selbst |
-| Wheelie-Kontrolle (optional) | Front hoch → vorwärts weniger Leistung, umgekippt → 0, Details in [Schritt 6](6-wheelie-kontrolle.md) |
+| Wheelie-Kontrolle (optional) | Verhindern: Front hoch → vorwärts weniger Leistung. Halten: Front auf Zielwinkel regeln, Gas bleibt Obergrenze. Umgekippt → 0. Details in [Schritt 6](6-wheelie-kontrolle.md) |
 
 Weiter mit [5. Inbetriebnahme](5-inbetriebnahme.md).

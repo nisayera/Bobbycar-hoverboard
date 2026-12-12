@@ -21,7 +21,7 @@ Vorher ein laufendes `screen` auf dem Port beenden. Not-Aus ist immer das Netzte
 
 ## ESP32-Simulator
 
-`tools/esp32-sim/esp32_sim.py` – dieselbe Handy-Seite wie auf dem ESP32 (`webpage.h`) mit derselben Gas-Logik und Wheelie-Kontrolle (`throttle.c` und `wheelie.c` werden beim Start mit `cc` übersetzt). Gasgriff, Schalter, Neigung und "Sensor ab" stellt man über ein Simulator-Feld oben auf der Seite ein.
+`tools/esp32-sim/esp32_sim.py` – dieselbe Handy-Seite wie auf dem ESP32 (`webpage.h`) mit derselben Gas-Logik und Wheelie-Kontrolle (`throttle.c` und `wheelie.c` werden beim Start mit `cc` übersetzt). Gasgriff, Schalter, Neigung und "Sensor ab" stellt man über ein Simulator-Feld oben auf der Seite ein. Mit "Physik an" kommt die Neigung aus einem einfachen Fahrzeug-Modell (Kipppunkt 40°) und reagiert auf die Leistung – damit lässt sich der Wheelie-Modus "Halten" ausprobieren.
 
 ```sh
 python3 tools/esp32-sim/esp32_sim.py               # reine Simulation, http://localhost:8766

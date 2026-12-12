@@ -1,12 +1,15 @@
 # 6. Wheelie-Kontrolle (optional)
 
-Hoverboard-Motoren haben beim Anfahren so viel Drehmoment, dass ein Bobbycar mit Antrieb hinten vorne abheben kann. Die Wheelie-Kontrolle misst mit einem Lagesensor die Neigung des Fahrzeugs und nimmt **vorwärts Leistung weg, sobald die Front hochkommt**. Danach gibt sie die Leistung langsam wieder frei, damit die Front nicht gleich wieder steigt.
+Hoverboard-Motoren haben beim Anfahren so viel Drehmoment, dass ein Bobbycar mit Antrieb hinten vorne abheben kann. Die Wheelie-Kontrolle misst mit einem Lagesensor die Neigung des Fahrzeugs. Sie hat zwei Modi:
+
+- **Verhindern:** Sobald die Front hochkommt, wird vorwärts Leistung weggenommen, bis sie wieder unten ist.
+- **Halten:** Du ziehst die Front mit Gas hoch, der ESP32 hält sie auf einem einstellbaren **Zielwinkel** (5-60°). Dein Gas bleibt dabei die Obergrenze: loslassen = Front kommt runter.
 
 Sie ist **ab Werk ausgeschaltet**. Ohne Sensor fährt alles wie bisher.
 
 > ⚠️ Die Wheelie-Kontrolle ist eine Hilfe, keine Garantie. Sie ersetzt weder die mechanische Bremse noch vernünftige Stufen-/Rampen-Einstellungen. Erst aufgebockt testen, dann in Stufe 1 auf freier Fläche.
 
-## Was sie macht
+## Modus Verhindern
 
 | Situation | Verhalten |
 |---|---|
@@ -18,7 +21,37 @@ Sie ist **ab Werk ausgeschaltet**. Ohne Sensor fährt alles wie bisher.
 | Sensor fehlt oder fällt aus (bei eingeschalteter Kontrolle) | Leistung sinkt in 1 s sanft auf **40 %**, Status "SENSOR WEG"; kommt der Sensor zurück, wird er automatisch wieder genutzt |
 | Rückwärts | wird nur beim Umkippen begrenzt |
 
-Begrenzt wird immer nur nach unten – die Kontrolle gibt nie mehr Leistung als der Gasgriff.
+Begrenzt wird immer nur nach unten – die Kontrolle gibt nie mehr Leistung als der Gasgriff. Bleibt das Gas voll offen, setzt die Front immer wieder auf, statt in einem kleinen Dauer-Wheelie hängen zu bleiben.
+
+## Modus Halten
+
+> ⚠️ **Hier kann man sich richtig wehtun.** Ein Fahrzeug, das auf dem Hinterrad fährt, kann nach hinten überschlagen. Helm, freie Fläche, langsam herantasten: erst kleiner Zielwinkel (5-10°) und Stufe 1, erst aufgebockt, dann mit jemandem, der hinten sichert. Die Startwerte für die Regler stammen aus einem Rechenmodell, nicht von einem echten Fahrzeug – sie müssen am Fahrzeug eingestellt werden.
+
+| Situation | Verhalten |
+|---|---|
+| Neigung unter **Regler übernimmt ab** (4°) | volle Leistung nach Gas – damit ziehst du die Front hoch |
+| darüber, Gas offen | der ESP32 regelt die Leistung so, dass die Front auf dem **Zielwinkel** bleibt (PID-Regler) |
+| Gas weniger als der Regler will | dein Gas gilt – der Regler gibt **nie mehr** als der Gasgriff |
+| Gas los | Leistung 0, die Front kommt runter |
+| Front über Ziel + 8° | Überschlag-Schutz: Leistung wird bis Ziel + 15° auf 0 genommen |
+| Front über Ziel + 25° (höchstens 85°) | gilt als umgekippt: Motoren 0 |
+| Sensor weg | wie beim Verhindern: sanft auf 40 % – die Front kommt runter |
+
+**Der Kipppunkt** ist der Winkel, bei dem der Schwerpunkt (Fahrer + Fahrzeug) genau über der Hinterachse liegt. Darüber fällt das Fahrzeug von selbst nach hinten – **ohne Bremse kann der ESP32 das nicht mehr retten**, Leistung wegnehmen reicht dann nicht. Der Zielwinkel muss also deutlich darunter liegen. Bei einem Bobbycar mit Fahrer liegt der Kipppunkt grob bei 30-50°, am besten vorsichtig ausprobieren (Fahrzeug von Hand hochkippen, Neigung auf der Seite ablesen, wo es von selbst nach hinten will).
+
+### Einstellen
+
+| Einstellung | Start | Wirkung |
+|---|---|---|
+| Zielwinkel | 15° | bis 60° einstellbar, muss unter dem Kipppunkt liegen |
+| Kraft (P) | 60 | Promille Leistung pro Grad Abweichung. Zu hoch: Front zittert. Zu niedrig: hängt unter dem Ziel durch |
+| Nachführen (I) | 60 | gleicht bleibende Abweichung aus (Fahrergewicht, Steigung). Zu hoch: langsames Schaukeln |
+| Dämpfung (D) | 12 | bremst schnelles Hochkommen. Zu niedrig: schießt beim Hochziehen übers Ziel. Zu hoch: zittert |
+| Bremsen beim Überziehen | 0 % | erlaubt dem Regler, kurz zu bremsen, wenn die Front zu hoch ist. Rettet Situationen nahe am Kipppunkt, **aber**: Bremsen speist in den Akku zurück, manche Akkus (BMS) schalten dabei ab – mitten im Wheelie wäre das schlimm. Nur mit Akku, der Rückspeisung verträgt |
+
+Vorgehen: Zielwinkel klein, langsam Gas – hängt die Front unter dem Ziel durch, P erhöhen; schießt sie beim Hochziehen drüber, D erhöhen; zittert sie, P oder D senken.
+
+Am PC ausprobieren: Im [Simulator](../tools/README.md#esp32-simulator) "Physik an" drücken, dann kommt die Neigung aus einem einfachen Modell (Kipppunkt 40°) und reagiert auf die Leistung.
 
 ## Teile
 
@@ -73,6 +106,7 @@ Code: [`firmware/wheelie/`](../firmware/wheelie/) (hardwareunabhängig, mit Test
 - Der Beschleunigungssensor liefert die Neigung aus der Schwerkraft, ist aber durch Anfahren und Vibration gestört. Der Drehratensensor (Kreisel) reagiert sofort, driftet aber. Ein **Komplementärfilter** (Zeitkonstante 2,5 s) nimmt kurzfristig den Kreisel und langfristig die Schwerkraft.
 - Die Beschleunigung aus der Raddrehzahl von Platine #0 wird abgezogen, damit kräftiges Anfahren nicht wie "Front hoch" aussieht. Dafür muss die Tacho-Anzeige auf der Seite ungefähr km/h zeigen.
 - Die Drift des Kreisels wird im Stillstand automatisch nachgelernt.
+- Modus Halten: PID-Regler auf den Zielwinkel, Integralanteil nur nahe am Ziel (±5°), damit er sich beim Hochziehen nicht auflädt. Getestet mit einem Pendel-Modell (Kipppunkt 40°): 15, 25 und 35° werden auf ±2° gehalten, 38° ohne Bremse nicht (überschlägt sich → Motoren 0), mit 30 % Bremse schon.
 - Der Sensor wird alle 20 ms gelesen (I2C, 400 kHz, Timeout 5 ms – ein hängender Sensor hält die Regelschleife nicht auf).
 
 ## Fehlersuche
@@ -84,6 +118,9 @@ Code: [`firmware/wheelie/`](../firmware/wheelie/) (hardwareunabhängig, mit Test
 | Neigung ändert sich beim Anheben kaum | falsche Achse: X ↔ Y tauschen |
 | greift beim normalen Anfahren | Modul wackelt, "Waagerecht speichern" vergessen, oder "Greift ab" zu klein |
 | "SENSOR WEG" während der Fahrt, Leistung auf 40 % | Wackelkontakt, Kabel zu lang oder neben Motorkabeln. Notfalls Kontrolle ausschalten. |
+| Halten: Front hängt unter dem Ziel | Gas nicht weit genug offen (Gas ist die Obergrenze) oder P/I zu klein |
+| Halten: Front schießt übers Ziel, Überschlag-Schutz greift | D erhöhen, langsamer Gas geben, Zielwinkel kleiner |
+| Halten: Front zittert/brummt | P oder D zu hoch, Sensor nicht fest genug montiert |
 | "UMGEKIPPT", obwohl es steht | "Waagerecht speichern" bei schräg gestelltem Fahrzeug gemacht → auf ebenem Boden wiederholen |
 
-Am PC ausprobieren: Der [ESP32-Simulator](../tools/README.md#esp32-simulator) hat einen Regler "Neigung" und einen Knopf "Sensor ab".
+Am PC ausprobieren: Der [ESP32-Simulator](../tools/README.md#esp32-simulator) hat einen Regler "Neigung", einen Knopf "Sensor ab" und "Physik an" für den Modus Halten.

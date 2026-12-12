@@ -73,7 +73,29 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  { SettingsV1 o; memset(&o,0,sizeof o); o.version=1; o.gear[0]=111; o.gear[1]=222; o.gear[2]=333; o.reverse=444; o.rampUp=1500; o.rampDown=800;
    o.deadzone=60; o.idleRaw=520; o.fullRaw=2600; o.invRight=1; strcpy(o.wifiPass,"DUMMY-testwert");
    Preferences::store["cfg"].assign((uint8_t*)&o,(uint8_t*)&o+sizeof o); loadSettings();
-   chk(S.version==2 && S.gear[2]==333 && S.deadzone==60 && strcmp(S.wifiPass,"DUMMY-testwert")==0 && S.whOn==0 && S.whFull==120,"Einstellungen von Version 1 uebernommen"); }
+   chk(S.version==3 && S.gear[2]==333 && S.deadzone==60 && strcmp(S.wifiPass,"DUMMY-testwert")==0 && S.whOn==0 && S.whFull==120,"Einstellungen von Version 1 uebernommen"); }
+ // Update von Version 2: Wheelie-Einstellungen bleiben, Halten ab Werk aus
+ { SettingsV2 o; memset(&o,0,sizeof o); o.version=2; o.gear[0]=500; o.gear[1]=750; o.gear[2]=900; o.reverse=500; o.rampUp=1500; o.rampDown=800;
+   o.deadzone=50; o.idleRaw=520; o.fullRaw=2600; o.invRight=1; o.whOn=1; o.whAxis=2; o.whStart=50; o.whFull=140; o.whRecover=900; o.whOffset=-250;
+   Preferences::store["cfg"].assign((uint8_t*)&o,(uint8_t*)&o+sizeof o); loadSettings();
+   chk(S.version==3 && S.gear[2]==900 && S.whOn==1 && S.whAxis==2 && S.whFull==140 && S.whOffset==-250 && S.whMode==0 && S.whTarget==150 && S.whKp==60,
+       "Einstellungen von Version 2 uebernommen, Halten ab Werk aus"); }
+ // Modus Halten
+ server.call(HTTP_POST,"/api/defaults"); g_imu_pitch=3; g_imu_rate=0; g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
+ server.call(HTTP_POST,"/api/settings",{{"whAxis","0"}}); for(int i=0;i<200;i++){reply(0);run(25);} server.call(HTTP_POST,"/api/level");
+ server.call(HTTP_POST,"/api/settings",{{"whOn","1"},{"whAxis","0"},{"whMode","1"},{"whTarget","200"},{"whKp","9999"}}); for(int i=0;i<40;i++){reply(0);run(25);}
+ chk(S.whMode==1 && S.whTarget==200 && S.whKp==300 && wcfg.mode==WH_MODE_HOLD && wcfg.target_deg==20.0f,"Modus Halten eingestellt (Werte begrenzt)");
+ server.call(HTTP_POST,"/api/settings",{{"whKp","60"}}); for(int i=0;i<40;i++){reply(0);run(25);}
+ g_mv=2100; for(int i=0;i<160;i++){reply(300);run(25);} chk(lastSpeed[0]==1000,"Halten, Front unten: volle Leistung (Fahrer zieht hoch)");
+ g_imu_rate=60; for(int i=0;i<10;i++){g_imu_pitch+=1.5f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<4;i++){reply(300);run(25);}
+ int low=lastSpeed[0]; st=server.call(HTTP_GET,"/api/status");
+ chk(st.find("HAELT")!=std::string::npos && low>0 && low<=1000,"Front bei 15 Grad (5 unter Ziel): Status HAELT, regelt");
+ g_imu_rate=60; for(int i=0;i<4;i++){g_imu_pitch+=2.5f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<4;i++){reply(300);run(25);}
+ chk(lastSpeed[0]<low,"Front ueber Ziel (25 Grad): weniger Leistung");
+ g_mv=1260; for(int i=0;i<40;i++){reply(300);run(25);} chk(lastSpeed[0]<=550,"halbes Gas: nie mehr als das Gas");
+ g_mv=418; g_imu_rate=-40; for(int i=0;i<24;i++){g_imu_pitch-=1.0f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<200;i++){reply(0);run(25);}
+ chk(lastSpeed[0]==0,"Gas los: 0");
+ server.call(HTTP_POST,"/api/defaults"); for(int i=0;i<40;i++){reply(0);run(25);} chk(S.whMode==0 && S.whOn==0,"Werkseinstellungen: Halten aus");
  chk(bad==0&&frames>100,"alle Frames gueltig (CRC)");
  std::string page=server.call(HTTP_GET,"/"); f=fopen("/tmp/page.html","w");fputs(page.c_str(),f);fclose(f);
  printf("Frames %d, Fehler %d\n%s\n",frames,bad,fails?"FEHLGESCHLAGEN":"ALLE TESTS BESTANDEN"); return fails;}
