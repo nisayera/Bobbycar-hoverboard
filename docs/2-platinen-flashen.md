@@ -62,16 +62,18 @@ Erwartet (Rad frei, 31 V): Gas ±300 dreht vor/zurück, 0,1-0,2 A; Gas ±1000 ca
 
 Sind die Platinen einmal entsperrt und geflasht, kann der ESP32 neue Firmware selbst aufspielen – über die Handy-Seite, ohne ST-Link und ohne Mac. Der ESP32 spricht dafür das SWD-Protokoll selbst ([`firmware/swdflash/`](../firmware/swdflash/)).
 
-**Einmal verdrahten** (dünne Drähte an den GD32 löten wie beim ST-Link, möglichst kurz, unter ca. 30 cm):
+**Einmal verdrahten.** Hat die Platine schon eine SWD-Leiste (3V3, CLK, DIO, GND), kommen CLK, DIO und GND dorthin. Sonst dünne Drähte direkt an den GD32 löten wie beim ST-Link. Möglichst kurz halten, unter ca. 30 cm:
 
-| Platine | GD32 (U6) | ESP32 |
-|---|---|---|
-| #0 | Pin 34 (PA13, SWDIO) | **GPIO18** |
-| #0 | Pin 37 (PA14, SWCLK) | **GPIO19** |
-| #1 | Pin 34 (PA13, SWDIO) | **GPIO21** |
-| #1 | Pin 37 (PA14, SWCLK) | **GPIO22** |
+![SWD-Verkabelung](bilder/swd-verkabelung.svg)
 
-GND ist über die Platinen-Stecker schon gemeinsam. Kein 3,3 V verbinden. Optional je 100 Ω in Reihe in die Leitungen als Schutz. Solange nicht geflasht wird, sind die ESP32-Pins hochohmig und stören nicht.
+| Platine | SWD-Leiste | GD32 (U6) | ESP32 |
+|---|---|---|---|
+| #0 | DIO | Pin 34 (PA13, SWDIO) | **GPIO18** |
+| #0 | CLK | Pin 37 (PA14, SWCLK) | **GPIO19** |
+| #1 | DIO | Pin 34 (PA13, SWDIO) | **GPIO21** |
+| #1 | CLK | Pin 37 (PA14, SWCLK) | **GPIO22** |
+
+GND ist über die Platinen-Stecker schon gemeinsam (zusätzlich GND der SWD-Leiste an den ESP32). Kein 3,3 V verbinden. Optional je 100 Ω in Reihe in die Leitungen als Schutz. Solange nicht geflasht wird, sind die ESP32-Pins hochohmig und stören nicht.
 
 **Flashen:**
 

@@ -72,6 +72,8 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 ## Erste Inbetriebnahme mit ESP32 (12.12.)
 - ESP32-Firmware per esptool-js im Browser aufgespielt (ohne Arduino IDE), Gasgriff, Schalter und beide Platinen mit Motor laufen.
 - TX/RX zwischen ESP32 und Platine mussten getauscht werden.
+- Beide Platinen antworten, Motor dreht mit dem Gasgriff, Schalter (Rückwärts, Stufen) funktionieren.
+- Diagramme (Gesamtverdrahtung, ESP32-Pinbelegung, SWD) als SVG in `docs/bilder/`.
 
 ## Platinen über den ESP32 flashen (12.12.)
 - Ziel: RoboDurden-Updates ohne ST-Link und ohne Aufschrauben, über die Handy-Seite.
