@@ -18,7 +18,7 @@ ul{margin:4px 0 0 18px;padding:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <h1>ESP32 von oben (USB-C rechts)</h1>
-<svg viewBox="0 -110 1000 870" role="img" aria-label="ESP32 von oben mit allen Anschlüssen" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 -110 1040 870" role="img" aria-label="ESP32 von oben mit allen Anschlüssen" xmlns="http://www.w3.org/2000/svg">
 <rect x="30" y="200" width="900" height="150" rx="10" class="board"/>
 <rect x="40" y="235" width="120" height="80" rx="6" class="dash"/>
 <text class="s" x="100" y="280" text-anchor="middle">Antenne</text>
@@ -173,12 +173,19 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="b" x="592" y="424" text-anchor="middle">weiß</text>
 <text class="s" x="592" y="442" text-anchor="middle">Stufe 3</text>
 <line x1="824" y1="345" x2="824" y2="640" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<line x1="882" y1="345" x2="882" y2="470" stroke="#E24B4A" stroke-width="3" stroke-linecap="round"/>
-<circle cx="882" cy="470" r="6" fill="#E24B4A"/>
-<text class="b" x="882" y="496" text-anchor="middle">→ 5-V-Punkt</text>
-<text class="s" x="882" y="514" text-anchor="middle">(im Gehäuse)</text>
-<text class="s" x="882" y="534" text-anchor="middle">dort auch Gasgriff rot</text>
-<text class="s" x="882" y="552" text-anchor="middle">und Regler OUT+</text>
+<line x1="882" y1="345" x2="882" y2="570" stroke="#E24B4A" stroke-width="3" stroke-linecap="round"/>
+<rect x="870" y="562" width="130" height="16" rx="8" fill="#E24B4A"/>
+<circle cx="1002" cy="570" r="26" class="screw" style="stroke:#E24B4A"/><line x1="988" y1="566" x2="1016" y2="574" stroke="#E24B4A" stroke-width="4"/>
+<text class="b" x="930" y="530" text-anchor="middle">5-Volt-Schraube</text>
+<text class="s" x="930" y="548" text-anchor="middle">(im Gehäuse)</text>
+<line x1="905" y1="570" x2="905" y2="610" stroke="#E24B4A" stroke-width="3" stroke-linecap="round"/>
+<circle cx="905" cy="616" r="9" fill="none" stroke="#E24B4A" stroke-width="3"/>
+<text class="b" x="905" y="646" text-anchor="middle">rot</text>
+<text class="s" x="905" y="664" text-anchor="middle">Gasgriff</text>
+<line x1="965" y1="570" x2="965" y2="610" stroke="#E24B4A" stroke-width="3" stroke-linecap="round"/>
+<circle cx="965" cy="616" r="9" fill="none" stroke="#E24B4A" stroke-width="3"/>
+<text class="b" x="965" y="646" text-anchor="middle">Regler +</text>
+<text class="s" x="965" y="664" text-anchor="middle">OUT+</text>
 <rect x="60" y="632" width="784" height="16" rx="8" fill="#555"/>
 <circle cx="86" cy="640" r="26" class="screw"/><line x1="72" y1="636" x2="100" y2="644" stroke="#555" stroke-width="4"/>
 <text class="b" x="86" y="600" text-anchor="middle">Masse-Schraube</text>
@@ -201,5 +208,6 @@ ul{margin:4px 0 0 18px;padding:0}
 </svg>
 <div class="note"><b>Spannungsteiler am Gas:</b> R1 = R2 = 10 kΩ. Grün vom Gasgriff durch R1 zum Knoten, Knoten an D34, R2 vom Knoten zur Masse. Die Widerstände sitzen auf der ESP-Seite des Steckers.</div>
 <div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz (gelb und violett sind am Gasgriff-Kabel schon damit verbunden), Regler −, R2, Piezo und GND beider Platinen.</div>
+<div class="note"><b>5-Volt-Schraube:</b> genauso wie die Masse-Schraube, mit Ringösen übereinander: Kabel vom VIN-Pin, Gasgriff rot und Regler OUT+ (5,0 V). Abstand zur Masse-Schraube mindestens 36 mm.</div>
 <div class="note"><b>Regler:</b> vor dem Anschluss des ESP32 mit dem Multimeter auf 5,0 V stellen. Am Akku (36–42 V) braucht das Modul höhere Spannungsfestigkeit, am Labornetzteil bis 32 V geht es.</div>
 </body></html>
