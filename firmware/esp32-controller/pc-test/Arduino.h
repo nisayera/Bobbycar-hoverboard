@@ -13,6 +13,7 @@
 #define LOW 0
 #define HIGH 1
 #define INPUT_PULLUP 2
+#define OUTPUT 1
 #define SERIAL_8N1 0
 #define ADC_11db 3
 #define PROGMEM
@@ -23,6 +24,11 @@ using std::max; using std::min;
 extern uint32_t g_ms; extern int g_mv; extern int g_pins[64];
 inline uint32_t millis(){return g_ms;}
 inline void pinMode(int,int){}
+#define ESP_ARDUINO_VERSION_MAJOR 3
+extern int g_wr[64]; extern int g_beepEdges;
+inline void ledcAttach(int,int,int){}
+inline void ledcWrite(int p,int v){ int h=v?HIGH:LOW; if(h==HIGH && g_wr[p]==LOW) g_beepEdges++; g_wr[p]=h; }
+inline void digitalWrite(int p,int v){ if(v==HIGH && g_wr[p]==LOW) g_beepEdges++; g_wr[p]=v; }
 inline int digitalRead(int p){return g_pins[p];}
 inline uint32_t analogReadMilliVolts(int){return g_mv;}
 inline void analogReadResolution(int){}

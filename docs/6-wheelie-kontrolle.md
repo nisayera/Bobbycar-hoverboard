@@ -66,11 +66,11 @@ Am PC ausprobieren: Im [Simulator](../tools/README.md#esp32-simulator) "Physik a
 |---|---|
 | VCC | **3V3** |
 | GND | GND |
-| SDA | **GPIO32** |
-| SCL | **GPIO33** |
+| SDA | **GPIO21** |
+| SCL | **GPIO22** |
 | AD0, INT, XDA, XCL | frei lassen |
 
-GPIO21/22 (die üblichen I2C-Pins) bleiben für das spätere Flashen per SWD reserviert, deshalb GPIO32/33. Ändern lässt sich das oben in `esp32-controller.ino` (`PIN_IMU_SDA`, `PIN_IMU_SCL`).
+GPIO21/22 sind die üblichen I2C-Pins (GPIO32/33 sind für Taster und Piezo belegt). Ändern lässt sich das oben in `esp32-controller.ino` (`PIN_IMU_SDA`, `PIN_IMU_SCL`).
 
 ## Einbau
 

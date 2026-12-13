@@ -27,10 +27,11 @@
  *   Rueckwaerts blau      -> GPIO25,  Rueckwaerts gelb -> GND   (verbunden = rueckwaerts)
  *   Stufe braun           -> GPIO26,  Stufe weiss -> GPIO27, Stufe violett -> GND
  *                            (braun-violett = Stufe 1, offen = Stufe 2, weiss-violett = Stufe 3)
+ *   Taster (Fahrfreigabe)  -> GPIO33 und GND;  aktiver Summer -> GPIO32 und GND (optional)
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
- *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO32, SCL -> GPIO33
+ *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22
  *     (AD0 offen oder GND = Adresse 0x68). Flach und fest am Rahmen, Bauteilseite oben; welche Achse
  *     nach vorn zeigt, wird auf der Seite eingestellt (Aufdruck X/Y auf dem Modul).
  *   Reserviert fuer spaeteres Flashen per SWD: GPIO18/19 (#0 DIO/CLK), GPIO21/22 (#1 DIO/CLK).
@@ -59,10 +60,12 @@
 #define PIN_REVERSE       25
 #define PIN_GEAR_LOW      26
 #define PIN_GEAR_HIGH     27
+#define PIN_BUTTON        33      // Taster nach GND: Fahrfreigabe ein/aus
+#define PIN_BUZZER        32      // Piezo-Summer (passiv, von der Motorplatine, oder aktiv) nach GND; ohne Summer passiert nichts
 #define PIN_BUS_RX        16
 #define PIN_BUS_TX        17
-#define PIN_IMU_SDA       32
-#define PIN_IMU_SCL       33
+#define PIN_IMU_SDA       21
+#define PIN_IMU_SCL       22
 #define IMU_ADDR          0x68
 #define BUS_BAUD          19200
 #define SLAVE_LEFT        0
@@ -373,6 +376,69 @@ static uint16_t raw = 0;
 static uint8_t  gear = 1;
 static bool     rev = false;
 static bool     calibMode = false;
+static bool     armed = false;     // Fahrfreigabe per Taster, nach jedem Start gesperrt
+static int16_t  cmd = 0;           // tatsaechlich gesendeter Sollwert (bei gesperrt: weich auf 0)
+
+// ---------------- Summer (nicht blockierend, nur an/aus-Muster fuer aktiven Summer) ----------------
+#define BUZZER_HZ 2700   // Piezo der Motorplatine ist meist passiv: braucht Rechteck, hier per LEDC
+static void buzzerSet(bool on)
+{
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(PIN_BUZZER, on ? 128 : 0);
+#else
+  ledcWrite(0, on ? 128 : 0);
+#endif
+}
+static void buzzerInit()
+{
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(PIN_BUZZER, BUZZER_HZ, 8);
+#else
+  ledcSetup(0, BUZZER_HZ, 8); ledcAttachPin(PIN_BUZZER, 0);
+#endif
+  buzzerSet(false);
+}
+
+static const uint16_t BEEP_ARM[]    = {120, 90, 120};            // an, aus, an: Doppelton = scharf
+static const uint16_t BEEP_DISARM[] = {450};                     // ein langer Ton = gesperrt
+static const uint16_t BEEP_REFUSE[] = {60, 60, 60, 60, 60};      // dreimal kurz = abgelehnt/Fehler
+static const uint16_t *beepSeq = nullptr;
+static uint8_t  beepLen = 0, beepIdx = 0;
+static uint32_t beepT = 0;
+
+static void beepStart(const uint16_t *seq, uint8_t n)
+{
+  beepSeq = seq; beepLen = n; beepIdx = 0; beepT = millis();
+  buzzerSet(true);
+}
+
+static void beepTick(uint32_t now)
+{
+  if (!beepSeq || now - beepT < beepSeq[beepIdx]) return;
+  beepT = now;
+  if (++beepIdx >= beepLen) { buzzerSet(false); beepSeq = nullptr; return; }
+  buzzerSet(!(beepIdx & 1));
+}
+
+// Taster: entprellt, reagiert beim Druecken. Scharf nur mit Gas im Leerlauf und ohne Fehler.
+static void handleButton(uint32_t now)
+{
+  static bool lastLevel = HIGH, stable = HIGH;
+  static uint32_t tChange = 0, tAct = 0;
+  bool lvl = digitalRead(PIN_BUTTON);
+  if (lvl != lastLevel) { lastLevel = lvl; tChange = now; }
+  if (now - tChange < 40 || lvl == stable) return;
+  stable = lvl;
+  if (stable != LOW || now - tAct < 300) return;
+  tAct = now;
+  if (armed) {
+    armed = false; beepStart(BEEP_DISARM, 1); Serial.println("GESPERRT (Taster)");
+  } else if (!calibMode && st.mode == TH_RUN && out == 0) {
+    armed = true; beepStart(BEEP_ARM, 3); Serial.println("SCHARF (Taster)");
+  } else {
+    beepStart(BEEP_REFUSE, 5); Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
+  }
+}
 
 // ---------------- Webserver ----------------
 static WebServer server(80);
@@ -404,14 +470,14 @@ static String settingsJson()
 static void handleStatus()
 {
   uint32_t now = millis();
-  const char *mode = calibMode ? "KALIBRIEREN" : (st.mode == TH_RUN ? "BEREIT" : (st.mode == TH_FAULT ? "FEHLER" : "GAS LOSLASSEN"));
+  const char *mode = calibMode ? "KALIBRIEREN" : (st.mode == TH_FAULT ? "FEHLER" : (!armed ? "GESPERRT" : (st.mode == TH_RUN ? "BEREIT" : "GAS LOSLASSEN")));
   char b[1000];
   snprintf(b, sizeof b,
-           "{\"mode\":\"%s\",\"raw\":%u,\"gear\":%u,\"rev\":%s,\"out\":%d,\"pending\":%s,\"calib\":%s,"
+           "{\"mode\":\"%s\",\"armed\":%s,\"raw\":%u,\"gear\":%u,\"rev\":%s,\"out\":%d,\"pending\":%s,\"calib\":%s,"
            "\"t0\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
            "\"t1\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
            "\"wh\":{\"st\":\"%s\",\"imu\":%s,\"pitch\":%.1f,\"rate\":%.1f,\"limit\":%d},\"settings\":",
-           mode, raw, gear + 1, rev ? "true" : "false", out, pendingApply ? "true" : "false", calibMode ? "true" : "false",
+           mode, armed ? "true" : "false", raw, gear + 1, rev ? "true" : "false", cmd, pendingApply ? "true" : "false", calibMode ? "true" : "false",
            tele[0].volt, tele[0].amp, tele[0].speed, (long)tele[0].odom, (unsigned long)(tele[0].ms ? now - tele[0].ms : 999999),
            tele[1].volt, tele[1].amp, tele[1].speed, (long)tele[1].odom, (unsigned long)(tele[1].ms ? now - tele[1].ms : 999999),
            wheelie_status_text(wst.status), (wst.have && wst.bad_ms == 0) ? "true" : "false",
@@ -548,6 +614,8 @@ void setup()
   pinMode(PIN_REVERSE, INPUT_PULLUP);
   pinMode(PIN_GEAR_LOW, INPUT_PULLUP);
   pinMode(PIN_GEAR_HIGH, INPUT_PULLUP);
+  pinMode(PIN_BUTTON, INPUT_PULLUP);
+  buzzerInit();
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_THROTTLE, ADC_11db);   // Messbereich bis ca. 3,1 V
   loadSettings();
@@ -563,7 +631,7 @@ void setup()
   Serial.printf("Lagesensor MPU-6050: %s, Wheelie-Kontrolle %s\n", imuFound ? "gefunden" : "nicht gefunden",
                 S.whOn ? "EIN" : "aus");
   setupWeb();
-  Serial.println("esp32-controller gestartet: Gas erst loslassen, dann Freigabe nach 0,5 s");
+  Serial.println("esp32-controller gestartet: Motoren GESPERRT. Gas loslassen, dann Taster druecken");
 }
 
 void loop()
@@ -575,6 +643,7 @@ void loop()
   readReplies();
 
   uint32_t now = millis();
+  beepTick(now);
   if (now - tLast < LOOP_MS) return;
   uint16_t dt = (uint16_t)(now - tLast);
   if (dt > 200) dt = 200;
@@ -587,7 +656,7 @@ void loop()
   uint16_t speedAbs = speedNow();
 
   // neue Einstellungen nur im Stillstand uebernehmen (Ausgang 0, Rad steht)
-  if (pendingApply && out == 0 && speedAbs <= cfg.shift_speed_max) {
+  if (pendingApply && out == 0 && cmd == 0 && speedAbs <= cfg.shift_speed_max) {
     settingsToConfig(cfg);          // st.cfg zeigt auf cfg, Zustand bleibt erhalten
     settingsToWheelie(wcfg);        // wst.cfg zeigt auf wcfg
     pendingApply = false;
@@ -614,17 +683,33 @@ void loop()
   updateWheelAcc(now);
   out = wheelie_update(&wst, imuOk ? &imu : NULL, out, out == 0 && speedAbs <= cfg.shift_speed_max, wheelAccG, dt);
 
+  // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
+  if (armed && (calibMode || st.mode == TH_FAULT)) {
+    armed = false; beepStart(BEEP_REFUSE, 5); Serial.println("GESPERRT (Fehler/Kalibrieren)");
+  }
+  handleButton(now);
+
+  if (armed) {
+    cmd = out;
+  } else if (calibMode || st.mode == TH_FAULT) {
+    cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe
+  } else if (cmd != 0) {          // gesperrt: weich auf 0 mit der eingestellten Bremsrampe
+    int step = (int)(1000L * dt / max((int)S.rampDown, 100));
+    if (step < 1) step = 1;
+    cmd = (cmd > 0) ? (int16_t)max(0, cmd - step) : (int16_t)min(0, cmd + step);
+  }
+
   if (++sendCount >= SEND_EVERY) {
     sendCount = 0;
-    sendSpeed(SLAVE_LEFT,  S.invLeft  ? -out : out, WSTATE_NORMAL);
-    sendSpeed(SLAVE_RIGHT, S.invRight ? -out : out, WSTATE_NORMAL);
+    sendSpeed(SLAVE_LEFT,  S.invLeft  ? -cmd : cmd, WSTATE_NORMAL);
+    sendSpeed(SLAVE_RIGHT, S.invRight ? -cmd : cmd, WSTATE_NORMAL);
   }
 
   if (now - tDebug >= DEBUG_EVERY_MS) {
     tDebug = now;
     const char *mode = calibMode ? "KALIB" : (st.mode == TH_RUN ? "RUN" : (st.mode == TH_FAULT ? "FEHLER" : "WARTE"));
-    Serial.printf("%s gas_adc=%u stufe=%u rueck=%d soll=%d | #0 %.1fV %.2fA v=%.2f%s | wheelie %s %.1f Grad\n",
-                  mode, raw, gear + 1, rev, out,
+    Serial.printf("%s%s gas_adc=%u stufe=%u rueck=%d soll=%d | #0 %.1fV %.2fA v=%.2f%s | wheelie %s %.1f Grad\n",
+                  armed ? "" : "GESPERRT ", mode, raw, gear + 1, rev, cmd,
                   tele[0].volt, tele[0].amp, tele[0].speed,
                   (now - tele[0].ms < 1000) ? "" : " (keine Antwort)",
                   wheelie_status_text(wst.status), wst.have ? wst.pitch : 0.0f);
