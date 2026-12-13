@@ -31,7 +31,7 @@
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
- *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22
+ *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO13, SCL -> GPIO14
  *     (AD0 offen oder GND = Adresse 0x68). Flach und fest am Rahmen, Bauteilseite oben; welche Achse
  *     nach vorn zeigt, wird auf der Seite eingestellt (Aufdruck X/Y auf dem Modul).
  *   Reserviert fuer spaeteres Flashen per SWD: GPIO18/19 (#0 DIO/CLK), GPIO21/22 (#1 DIO/CLK).
@@ -64,8 +64,8 @@
 #define PIN_BUZZER        32      // Piezo-Summer (passiv, von der Motorplatine, oder aktiv) nach GND; ohne Summer passiert nichts
 #define PIN_BUS_RX        16
 #define PIN_BUS_TX        17
-#define PIN_IMU_SDA       21
-#define PIN_IMU_SCL       22
+#define PIN_IMU_SDA       13
+#define PIN_IMU_SCL       14
 #define IMU_ADDR          0x68
 #define BUS_BAUD          19200
 #define SLAVE_LEFT        0

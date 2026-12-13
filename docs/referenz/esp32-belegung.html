@@ -35,11 +35,11 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="244" y="236" text-anchor="middle">RX0</text>
 <circle cx="244" cy="210" r="5" class="hole"/>
 <text class="p" x="302" y="236" text-anchor="middle">D21</text>
-<circle cx="302" cy="210" r="7" fill="#B5499A"/>
+<circle cx="302" cy="210" r="7" fill="#D4537E"/>
 <text class="p" x="360" y="236" text-anchor="middle">D19</text>
-<circle cx="360" cy="210" r="5" class="hole"/>
+<circle cx="360" cy="210" r="7" fill="#D4537E"/>
 <text class="p" x="418" y="236" text-anchor="middle">D18</text>
-<circle cx="418" cy="210" r="5" class="hole"/>
+<circle cx="418" cy="210" r="7" fill="#D4537E"/>
 <text class="p" x="476" y="236" text-anchor="middle">D5</text>
 <circle cx="476" cy="210" r="5" class="hole"/>
 <text class="p" x="534" y="236" text-anchor="middle">TX2</text>
@@ -93,33 +93,27 @@ ul{margin:4px 0 0 18px;padding:0}
 <line x1="534" y1="60" x2="240" y2="60" stroke="#1D9E75" stroke-width="3" stroke-linecap="round"/>
 <line x1="240" y1="60" x2="240" y2="-40" stroke="#1D9E75" stroke-width="3" stroke-linecap="round"/>
 <circle cx="534" cy="60" r="5" fill="#1D9E75"/>
-<text class="b" x="526" y="100" text-anchor="end">TX2 (GPIO17) →</text>
-<text class="s" x="526" y="120" text-anchor="end">beide RX zusammen</text>
+<text class="b" x="526" y="82" text-anchor="end">TX2 (GPIO17) →</text>
+<text class="s" x="526" y="98" text-anchor="end">beide RX zusammen</text>
 <text class="b" x="602" y="100" text-anchor="start">← RX2 (GPIO16)</text>
 <text class="s" x="602" y="120" text-anchor="start">nur TX von #0</text>
 <text class="s" x="614" y="176" text-anchor="start">UART 19200 Baud</text>
-<rect x="30" y="76" width="330" height="74" rx="8" class="board"/>
-<text class="b" x="195" y="100" text-anchor="middle">Lagesensor MPU-6050 (optional)</text>
-<text class="s" x="195" y="118" text-anchor="middle">Wheelie-Kontrolle, I2C</text>
-<text class="p" x="60" y="140" text-anchor="middle">VCC</text>
-<circle cx="60" cy="150" r="6" fill="#D85A30"/>
-<text class="p" x="128" y="140" text-anchor="middle">SCL</text>
-<circle cx="128" cy="150" r="6" fill="#D4537E"/>
-<text class="p" x="215" y="140" text-anchor="middle">GND</text>
-<circle cx="215" cy="150" r="6" fill="#555"/>
-<text class="p" x="302" y="140" text-anchor="middle">SDA</text>
-<circle cx="302" cy="150" r="6" fill="#B5499A"/>
-<line x1="128" y1="150" x2="128" y2="210" stroke="#D4537E" stroke-width="3" stroke-linecap="round"/>
-<line x1="302" y1="150" x2="302" y2="210" stroke="#B5499A" stroke-width="3" stroke-linecap="round"/>
-<line x1="60" y1="150" x2="60" y2="172" stroke="#D85A30" stroke-width="3" stroke-linecap="round"/>
-<text class="b" x="60" y="192" text-anchor="middle">→ 3V3</text>
-<line x1="215" y1="150" x2="215" y2="170" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<path d="M205 170h20M209 175h12M213 180h4" stroke="#555" stroke-width="2" fill="none"/>
-<text class="s" x="222" y="196" text-anchor="start">→ Masse</text>
+<rect x="30" y="108" width="430" height="52" rx="8" class="board"/>
+<text class="b" x="245" y="126" text-anchor="middle">SWD zum Flashen (Stiftleiste P1 der Platinen)</text>
+<text class="p" x="128" y="148" text-anchor="middle">#1 CLK</text>
+<circle cx="128" cy="160" r="6" fill="#D4537E"/>
+<line x1="128" y1="160" x2="128" y2="210" stroke="#D4537E" stroke-width="3" stroke-linecap="round"/>
+<text class="p" x="302" y="148" text-anchor="middle">#1 DIO</text>
+<circle cx="302" cy="160" r="6" fill="#D4537E"/>
+<line x1="302" y1="160" x2="302" y2="210" stroke="#D4537E" stroke-width="3" stroke-linecap="round"/>
+<text class="p" x="360" y="148" text-anchor="middle">#0 CLK</text>
+<circle cx="360" cy="160" r="6" fill="#D4537E"/>
+<line x1="360" y1="160" x2="360" y2="210" stroke="#D4537E" stroke-width="3" stroke-linecap="round"/>
+<text class="p" x="418" y="148" text-anchor="middle">#0 DIO</text>
+<circle cx="418" cy="160" r="6" fill="#D4537E"/>
+<line x1="418" y1="160" x2="418" y2="210" stroke="#D4537E" stroke-width="3" stroke-linecap="round"/>
 <line x1="882" y1="210" x2="882" y2="176" stroke="#D85A30" stroke-width="3" stroke-linecap="round"/>
 <text class="b" x="882" y="160" text-anchor="end">3V3 → VCC Sensor</text>
-<text class="s" x="882" y="194" text-anchor="end"></text>
-<text class="s" x="136" y="198" text-anchor="start"></text>
 <text class="p" x="70" y="326" text-anchor="middle">EN</text>
 <circle cx="70" cy="340" r="5" class="hole"/>
 <text class="p" x="128" y="326" text-anchor="middle">VP</text>
@@ -141,11 +135,11 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="592" y="326" text-anchor="middle">D27</text>
 <circle cx="592" cy="340" r="7" fill="#B3B3B3"/>
 <text class="p" x="650" y="326" text-anchor="middle">D14</text>
-<circle cx="650" cy="340" r="5" class="hole"/>
+<circle cx="650" cy="340" r="7" fill="#B5499A"/>
 <text class="p" x="708" y="326" text-anchor="middle">D12</text>
 <circle cx="708" cy="340" r="5" class="hole"/>
 <text class="p" x="766" y="326" text-anchor="middle">D13</text>
-<circle cx="766" cy="340" r="5" class="hole"/>
+<circle cx="766" cy="340" r="7" fill="#B5499A"/>
 <text class="p" x="824" y="326" text-anchor="middle">GND</text>
 <circle cx="824" cy="340" r="7" fill="#555"/>
 <text class="p" x="882" y="326" text-anchor="middle">VIN</text>
@@ -194,6 +188,22 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="s" x="842" y="512" text-anchor="middle">Gasgriff</text>
 <text class="b" x="932" y="494" text-anchor="middle">Regler +</text>
 <text class="s" x="932" y="512" text-anchor="middle">(OUT+ = 5,0 V)</text>
+<line x1="650" y1="345" x2="650" y2="400" stroke="#B5499A" stroke-width="3" stroke-linecap="round"/>
+<line x1="766" y1="345" x2="766" y2="400" stroke="#B5499A" stroke-width="3" stroke-linecap="round"/>
+<rect x="626" y="400" width="180" height="80" rx="8" class="board"/>
+<text class="p" x="716.0" y="426" text-anchor="middle">Lagesensor MPU-6050</text>
+<text class="s" x="716.0" y="444" text-anchor="middle">optional, Wheelie (I2C)</text>
+<text class="s" x="650" y="392" text-anchor="middle"></text>
+<circle cx="650" cy="400" r="6" fill="#B5499A"/><circle cx="766" cy="400" r="6" fill="#B5499A"/>
+<text class="p" x="660" y="466" text-anchor="start">SCL</text>
+<text class="p" x="756" y="466" text-anchor="end">SDA</text>
+<circle cx="684" cy="480" r="6" fill="#555"/><circle cx="732" cy="480" r="6" fill="#D85A30"/>
+<text class="p" x="680" y="498" text-anchor="end">GND</text>
+<text class="p" x="736" y="498" text-anchor="start">VCC</text>
+<line x1="684" y1="480" x2="684" y2="640" stroke="#555" stroke-width="3" stroke-linecap="round"/>
+<line x1="732" y1="480" x2="732" y2="520" stroke="#D85A30" stroke-width="3" stroke-linecap="round"/>
+<text class="b" x="732" y="540" text-anchor="middle">→ 3V3-Pin</text>
+<text class="s" x="732" y="558" text-anchor="middle">(oben rechts)</text>
 <rect x="60" y="632" width="784" height="16" rx="8" fill="#555"/>
 <circle cx="86" cy="640" r="26" class="screw"/><line x1="72" y1="636" x2="100" y2="644" stroke="#555" stroke-width="4"/>
 <text class="b" x="86" y="600" text-anchor="middle">Masse-Schraube</text>
