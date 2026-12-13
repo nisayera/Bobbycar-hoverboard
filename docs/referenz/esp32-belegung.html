@@ -185,29 +185,21 @@ ul{margin:4px 0 0 18px;padding:0}
 <line x1="300" y1="640" x2="300" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
 <circle cx="300" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
 <text class="b" x="300" y="716" text-anchor="middle">schwarz</text>
-<text class="s" x="300" y="734" text-anchor="middle">Gasgriff</text>
-<line x1="400" y1="640" x2="400" y2="680" stroke="#F5CD0A" stroke-width="3" stroke-linecap="round"/>
-<circle cx="400" cy="686" r="9" fill="none" stroke="#F5CD0A" stroke-width="3"/>
-<text class="b" x="400" y="716" text-anchor="middle">gelb</text>
-<text class="s" x="400" y="734" text-anchor="middle">Vor/Rück-Schalter</text>
-<line x1="500" y1="640" x2="500" y2="680" stroke="#7F77DD" stroke-width="3" stroke-linecap="round"/>
-<circle cx="500" cy="686" r="9" fill="none" stroke="#7F77DD" stroke-width="3"/>
-<text class="b" x="500" y="716" text-anchor="middle">violett</text>
-<text class="s" x="500" y="734" text-anchor="middle">Stufen</text>
-<line x1="600" y1="640" x2="600" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<circle cx="600" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
-<text class="b" x="600" y="716" text-anchor="middle">Regler −</text>
-<text class="s" x="600" y="734" text-anchor="middle">OUT−</text>
-<line x1="700" y1="640" x2="700" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<circle cx="700" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
-<text class="b" x="700" y="716" text-anchor="middle">GND #0</text>
-<text class="s" x="700" y="734" text-anchor="middle">Platine</text>
-<line x1="800" y1="640" x2="800" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<circle cx="800" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
-<text class="b" x="800" y="716" text-anchor="middle">GND #1</text>
-<text class="s" x="800" y="734" text-anchor="middle">Platine</text>
+<text class="s" x="300" y="734" text-anchor="middle">Gasgriff (Sammelkabel)</text>
+<line x1="450" y1="640" x2="450" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
+<circle cx="450" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
+<text class="b" x="450" y="716" text-anchor="middle">Regler −</text>
+<text class="s" x="450" y="734" text-anchor="middle">OUT−</text>
+<line x1="570" y1="640" x2="570" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
+<circle cx="570" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
+<text class="b" x="570" y="716" text-anchor="middle">GND #0</text>
+<text class="s" x="570" y="734" text-anchor="middle">Platine</text>
+<line x1="690" y1="640" x2="690" y2="680" stroke="#555" stroke-width="3" stroke-linecap="round"/>
+<circle cx="690" cy="686" r="9" fill="none" stroke="#555" stroke-width="3"/>
+<text class="b" x="690" y="716" text-anchor="middle">GND #1</text>
+<text class="s" x="690" y="734" text-anchor="middle">Platine</text>
 </svg>
 <div class="note"><b>Spannungsteiler am Gas:</b> R1 = R2 = 10 kΩ. Grün vom Gasgriff durch R1 zum Knoten, Knoten an D34, R2 vom Knoten zur Masse. Die Widerstände sitzen auf der ESP-Seite des Steckers.</div>
-<div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz, gelb (Vor/Rück-Schalter) und violett, Regler −, R2, Piezo und GND beider Platinen.</div>
+<div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz (gelb und violett sind am Gasgriff-Kabel schon damit verbunden), Regler −, R2, Piezo und GND beider Platinen.</div>
 <div class="note"><b>Regler:</b> vor dem Anschluss des ESP32 mit dem Multimeter auf 5,0 V stellen. Am Akku (36–42 V) braucht das Modul höhere Spannungsfestigkeit, am Labornetzteil bis 32 V geht es.</div>
 </body></html>
