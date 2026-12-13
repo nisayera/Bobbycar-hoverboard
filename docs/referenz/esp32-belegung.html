@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Bobbycar ESP32 Belegung</title>
-<meta name="claude:search" content="Große Draufsicht auf ein ESP32-DevKit mit farbigen Kabeln: Gasgriff mit Spannungsteiler, Stufenschalter, Taster, Piezo-Summer, UART zu zwei Motorplatinen, 5-Volt-Versorgung und Masse-Schraube. Zum Nachlöten während des Chats gedacht, hell und dunkel lesbar.">
+<meta name="claude:search" content="Große Draufsicht auf ein ESP32-DevKit mit farbigen Kabeln: Gasgriff mit Spannungsteiler, Stufenschalter, Piezo-Summer, UART zu zwei Motorplatinen, 5-Volt-Versorgung und Masse-Schraube. Zum Nachlöten während des Chats gedacht, hell und dunkel lesbar.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#fff;--tx:#1d1d1b;--mu:#666;--bx:#f2f2ef;--ln:#bbb}
@@ -125,7 +125,7 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="360" y="326" text-anchor="middle">D32</text>
 <circle cx="360" cy="340" r="7" fill="#EF9F27"/>
 <text class="p" x="418" y="326" text-anchor="middle">D33</text>
-<circle cx="418" cy="340" r="7" fill="#888"/>
+<circle cx="418" cy="340" r="5" class="hole"/>
 <text class="p" x="476" y="326" text-anchor="middle">D25</text>
 <circle cx="476" cy="340" r="7" fill="#378ADD"/>
 <text class="p" x="534" y="326" text-anchor="middle">D26</text>
@@ -160,12 +160,6 @@ ul{margin:4px 0 0 18px;padding:0}
 <line x1="360" y1="496" x2="360" y2="640" stroke="#EF9F27" stroke-width="3" stroke-linecap="round"/>
 <text class="b" x="360" y="530" text-anchor="middle">Piezo</text>
 <text class="s" x="360" y="548" text-anchor="middle">(Polung egal)</text>
-<line x1="418" y1="345" x2="418" y2="430" stroke="#888" stroke-width="3" stroke-linecap="round"/>
-<circle cx="418" cy="440" r="4" class="dot"/><circle cx="418" cy="490" r="4" class="dot"/>
-<line x1="418" y1="440" x2="440" y2="482" stroke="#888" stroke-width="3" stroke-linecap="round"/>
-<line x1="418" y1="490" x2="418" y2="640" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<text class="b" x="452" y="470" text-anchor="start">Taster</text>
-<text class="s" x="452" y="488" text-anchor="start">(GPIO33)</text>
 <line x1="476" y1="345" x2="476" y2="400" stroke="#378ADD" stroke-width="3" stroke-linecap="round"/>
 <line x1="534" y1="345" x2="534" y2="400" stroke="#8A5A2B" stroke-width="3" stroke-linecap="round"/>
 <line x1="592" y1="345" x2="592" y2="400" stroke="#B3B3B3" stroke-width="3" stroke-linecap="round"/>
@@ -214,7 +208,6 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="s" x="800" y="734" text-anchor="middle">Platine</text>
 </svg>
 <div class="note"><b>Spannungsteiler am Gas:</b> R1 = R2 = 10 kΩ. Grün vom Gasgriff durch R1 zum Knoten, Knoten an D34, R2 vom Knoten zur Masse. Die Widerstände sitzen auf der ESP-Seite des Steckers.</div>
-<div class="note"><b>Taster (D33):</b> einmal drücken = scharf (Doppelton), noch einmal = gesperrt (ein langer Ton). Scharf nur bei losgelassenem Gas. Gaskabel ab oder Fehler sperrt sofort. Kein Not-Aus!</div>
-<div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz, gelb (Vor/Rück-Schalter) und violett, Regler −, R2, Taster, Piezo und GND beider Platinen.</div>
+<div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz, gelb (Vor/Rück-Schalter) und violett, Regler −, R2, Piezo und GND beider Platinen.</div>
 <div class="note"><b>Regler:</b> vor dem Anschluss des ESP32 mit dem Multimeter auf 5,0 V stellen. Am Akku (36–42 V) braucht das Modul höhere Spannungsfestigkeit, am Labornetzteil bis 32 V geht es.</div>
 </body></html>
