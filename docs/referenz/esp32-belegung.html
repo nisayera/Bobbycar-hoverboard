@@ -55,7 +55,7 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="824" y="236" text-anchor="middle">GND</text>
 <circle cx="824" cy="210" r="5" class="hole"/>
 <text class="p" x="882" y="236" text-anchor="middle">3V3</text>
-<circle cx="882" cy="210" r="7" fill="#D85A30"/>
+<circle cx="882" cy="210" r="5" class="hole"/>
 <rect x="440" y="-100" width="280" height="60" rx="8" class="board"/>
 <text class="b" x="580.0" y="-76" text-anchor="middle">Platine #0 (4-Pin-Stecker)</text>
 <text class="s" x="580.0" y="-58" text-anchor="middle">mit Piezo, antwortet dem ESP32</text>
@@ -112,8 +112,6 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="418" y="148" text-anchor="middle">#0 DIO</text>
 <circle cx="418" cy="160" r="6" fill="#639922"/>
 <line x1="418" y1="160" x2="418" y2="210" stroke="#639922" stroke-width="3" stroke-linecap="round"/>
-<line x1="882" y1="210" x2="882" y2="176" stroke="#D85A30" stroke-width="3" stroke-linecap="round"/>
-<text class="b" x="882" y="160" text-anchor="end">3V3 → VCC Sensor</text>
 <text class="p" x="70" y="326" text-anchor="middle">EN</text>
 <circle cx="70" cy="340" r="5" class="hole"/>
 <text class="p" x="128" y="326" text-anchor="middle">VP</text>
@@ -135,11 +133,11 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="p" x="592" y="326" text-anchor="middle">D27</text>
 <circle cx="592" cy="340" r="7" fill="#B3B3B3"/>
 <text class="p" x="650" y="326" text-anchor="middle">D14</text>
-<circle cx="650" cy="340" r="7" fill="#B5499A"/>
+<circle cx="650" cy="340" r="5" class="hole"/>
 <text class="p" x="708" y="326" text-anchor="middle">D12</text>
 <circle cx="708" cy="340" r="5" class="hole"/>
 <text class="p" x="766" y="326" text-anchor="middle">D13</text>
-<circle cx="766" cy="340" r="7" fill="#B5499A"/>
+<circle cx="766" cy="340" r="5" class="hole"/>
 <text class="p" x="824" y="326" text-anchor="middle">GND</text>
 <circle cx="824" cy="340" r="7" fill="#555"/>
 <text class="p" x="882" y="326" text-anchor="middle">VIN</text>
@@ -187,22 +185,6 @@ ul{margin:4px 0 0 18px;padding:0}
 <text class="s" x="882" y="514" text-anchor="middle">(im Gehäuse)</text>
 <text class="s" x="882" y="534" text-anchor="middle">dort auch Gasgriff rot</text>
 <text class="s" x="882" y="552" text-anchor="middle">und Regler OUT+</text>
-<line x1="650" y1="345" x2="650" y2="400" stroke="#B5499A" stroke-width="3" stroke-linecap="round"/>
-<line x1="766" y1="345" x2="766" y2="400" stroke="#B5499A" stroke-width="3" stroke-linecap="round"/>
-<rect x="626" y="400" width="180" height="80" rx="8" class="board"/>
-<text class="p" x="716.0" y="426" text-anchor="middle">Lagesensor MPU-6050</text>
-<text class="s" x="716.0" y="444" text-anchor="middle">optional, Wheelie (I2C)</text>
-<text class="s" x="650" y="392" text-anchor="middle"></text>
-<circle cx="650" cy="400" r="6" fill="#B5499A"/><circle cx="766" cy="400" r="6" fill="#B5499A"/>
-<text class="p" x="660" y="466" text-anchor="start">SCL</text>
-<text class="p" x="756" y="466" text-anchor="end">SDA</text>
-<circle cx="684" cy="480" r="6" fill="#555"/><circle cx="732" cy="480" r="6" fill="#D85A30"/>
-<text class="p" x="680" y="498" text-anchor="end">GND</text>
-<text class="p" x="736" y="498" text-anchor="start">VCC</text>
-<line x1="684" y1="480" x2="684" y2="640" stroke="#555" stroke-width="3" stroke-linecap="round"/>
-<line x1="732" y1="480" x2="732" y2="520" stroke="#D85A30" stroke-width="3" stroke-linecap="round"/>
-<text class="b" x="732" y="540" text-anchor="middle">→ 3V3-Pin</text>
-<text class="s" x="732" y="558" text-anchor="middle">(oben rechts)</text>
 <rect x="60" y="632" width="784" height="16" rx="8" fill="#555"/>
 <circle cx="86" cy="640" r="26" class="screw"/><line x1="72" y1="636" x2="100" y2="644" stroke="#555" stroke-width="4"/>
 <text class="b" x="86" y="600" text-anchor="middle">Masse-Schraube</text>
@@ -234,6 +216,5 @@ ul{margin:4px 0 0 18px;padding:0}
 <div class="note"><b>Spannungsteiler am Gas:</b> R1 = R2 = 10 kΩ. Grün vom Gasgriff durch R1 zum Knoten, Knoten an D34, R2 vom Knoten zur Masse. Die Widerstände sitzen auf der ESP-Seite des Steckers.</div>
 <div class="note"><b>Taster (D33):</b> einmal drücken = scharf (Doppelton), noch einmal = gesperrt (ein langer Ton). Scharf nur bei losgelassenem Gas. Gaskabel ab oder Fehler sperrt sofort. Kein Not-Aus!</div>
 <div class="note"><b>Masse-Schraube:</b> alle Masseleitungen mit kleinen Ringösen übereinander und per M3-Schraube direkt ins Gehäuse. Eine kurze Leitung zum GND-Pin neben VIN, außerdem Gasgriff schwarz, gelb (Vor/Rück-Schalter) und violett, Regler −, R2, Taster, Piezo und GND beider Platinen.</div>
-<div class="note"><b>Lagesensor (optional, Wheelie-Kontrolle):</b> MPU-6050 mit VCC an 3V3 (nicht an 5 V), GND an Masse, SDA an D21, SCL an D22.</div>
 <div class="note"><b>Regler:</b> vor dem Anschluss des ESP32 mit dem Multimeter auf 5,0 V stellen. Am Akku (36–42 V) braucht das Modul höhere Spannungsfestigkeit, am Labornetzteil bis 32 V geht es.</div>
 </body></html>
