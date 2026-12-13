@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660" font-family="Helvetica, Arial, sans-serif" font-size="13" role="img" aria-labelledby="t d">
+<title id="t">Gesamtverdrahtung Bobbycar</title><desc id="d">Akku, DC-DC-Wandler, ESP32, Gasgriff, Lagesensor, zwei Hoverboard-Platinen und zwei Motoren mit allen Leitungen</desc>
+<rect width="960" height="660" fill="#ffffff"/>
+<path d="M210,595 L650,595" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M420,595 L420,510" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M650,595 L650,510" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M650,595 L935,595 L935,65 L870,65" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M700,65 L630,65" fill="none" stroke="#bc4c00" stroke-width="3" stroke-linejoin="round"/>
+<text x="665" y="56" font-size="12" fill="#bc4c00" text-anchor="middle" font-weight="bold">5 V</text>
+<path d="M240,70 L330,70" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M240,95 L330,95" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M240,120 L330,120" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M240,145 L330,145" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M240,215 L330,215" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M240,240 L330,240" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M400,280 L400,400" fill="none" stroke="#1a7f37" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M470,280 L470,400" fill="none" stroke="#1a7f37" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M470,340 L620,340 L620,400" fill="none" stroke="#1a7f37" stroke-width="2.8" stroke-linejoin="round"/>
+<circle cx="470" cy="340" r="4" fill="#1a7f37"/>
+<path d="M690,400 L690,372" fill="none" stroke="#57606a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<path d="M684,360 L696,372" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M684,372 L696,360" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<text x="700" y="372" font-size="12" fill="#57606a" text-anchor="start" font-weight="normal">TX von #1 bleibt frei</text>
+<path d="M190,455 L330,455" fill="none" stroke="#1f2328" stroke-width="5" stroke-linejoin="round"/>
+<path d="M740,455 L780,455" fill="none" stroke="#1f2328" stroke-width="5" stroke-linejoin="round"/>
+<text x="260" y="447" font-size="11" fill="#57606a" text-anchor="middle" font-weight="normal">3 Phasen + Hall</text>
+<rect x="20" y="30" width="220" height="140" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="30" y="52" font-size="14" font-weight="bold" fill="#1f2328">Gasgriff</text>
+<text x="30" y="72" font-size="12" fill="#57606a">grün Signal (10k/10k)</text>
+<text x="30" y="89" font-size="12" fill="#57606a">blau+gelb: rückwärts</text>
+<text x="30" y="106" font-size="12" fill="#57606a">braun / weiß: Stufe</text>
+<text x="30" y="123" font-size="12" fill="#57606a">rot 5 V, schwarz GND</text>
+<rect x="20" y="195" width="220" height="85" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="30" y="217" font-size="14" font-weight="bold" fill="#1f2328">MPU-6050 (optional)</text>
+<text x="30" y="237" font-size="12" fill="#57606a">SDA / SCL an GPIO32 / 33</text>
+<text x="30" y="254" font-size="12" fill="#57606a">VCC an 3V3, GND</text>
+<rect x="330" y="30" width="300" height="250" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="340" y="52" font-size="14" font-weight="bold" fill="#1f2328">ESP32</text>
+<text x="340" y="70" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO34  Gas</text>
+<text x="340" y="95" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO25  Rückwärts</text>
+<text x="340" y="120" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO26  Stufe braun</text>
+<text x="340" y="145" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO27  Stufe weiß</text>
+<text x="340" y="220" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO32  SDA</text>
+<text x="340" y="245" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO33  SCL</text>
+<text x="620" y="70" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">VIN</text>
+<text x="400" y="262" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="normal">RX2 / GPIO16</text>
+<text x="485" y="262" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="normal">TX2 / GPIO17</text>
+<text x="530" y="200" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">GPIO18/19 und</text>
+<text x="530" y="214" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">GPIO21/22: SWD</text>
+<text x="530" y="228" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">(optional, Flashen)</text>
+<rect x="700" y="30" width="170" height="70" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="710" y="52" font-size="14" font-weight="bold" fill="#1f2328">DC-DC-Wandler</text>
+<text x="710" y="72" font-size="12" fill="#57606a">36 V → 5 V</text>
+<rect x="330" y="400" width="180" height="110" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="340" y="422" font-size="14" font-weight="bold" fill="#1f2328">Platine #0</text>
+<text x="340" y="442" font-size="12" fill="#57606a">Bus-Stecker oben:</text>
+<text x="340" y="459" font-size="12" fill="#57606a">TX → GPIO16</text>
+<text x="340" y="476" font-size="12" fill="#57606a">RX ← GPIO17</text>
+<rect x="560" y="400" width="180" height="110" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="570" y="422" font-size="14" font-weight="bold" fill="#1f2328">Platine #1</text>
+<text x="570" y="442" font-size="12" fill="#57606a">Bus-Stecker oben:</text>
+<text x="570" y="459" font-size="12" fill="#57606a">RX ← GPIO17</text>
+<text x="570" y="476" font-size="12" fill="#57606a">TX frei</text>
+<rect x="60" y="400" width="130" height="110" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="70" y="422" font-size="14" font-weight="bold" fill="#1f2328">Motor links</text>
+<text x="70" y="442" font-size="12" fill="#57606a">Phasen + Hall</text>
+<rect x="780" y="400" width="130" height="110" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="790" y="422" font-size="14" font-weight="bold" fill="#1f2328">Motor rechts</text>
+<text x="790" y="442" font-size="12" fill="#57606a">Phasen + Hall</text>
+<rect x="20" y="560" width="190" height="70" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="30" y="582" font-size="14" font-weight="bold" fill="#1f2328">Akku 36 V</text>
+<text x="30" y="602" font-size="12" fill="#57606a">über Sicherung + Schalter</text>
+<text x="400" y="394" font-size="11" fill="#1a7f37" text-anchor="middle" font-weight="bold">TX</text>
+<text x="470" y="394" font-size="11" fill="#1a7f37" text-anchor="middle" font-weight="bold">RX</text>
+<text x="620" y="394" font-size="11" fill="#1a7f37" text-anchor="middle" font-weight="bold">RX</text>
+<text x="698" y="394" font-size="11" fill="#57606a" text-anchor="start" font-weight="bold">TX</text>
+<path d="M24,306 L52,306" fill="none" stroke="#cf222e" stroke-width="3" stroke-linejoin="round"/>
+<text x="60" y="310" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">Akku-Plus 36 V</text>
+<path d="M24,323 L52,323" fill="none" stroke="#bc4c00" stroke-width="3" stroke-linejoin="round"/>
+<text x="60" y="327" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">5 V</text>
+<path d="M24,340 L52,340" fill="none" stroke="#1a7f37" stroke-width="3" stroke-linejoin="round"/>
+<text x="60" y="344" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">Bus zu den Platinen (19200 Baud)</text>
+<path d="M24,357 L52,357" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<text x="60" y="361" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">Signal 0-3,3 V</text>
+<path d="M24,374 L52,374" fill="none" stroke="#1f2328" stroke-width="3" stroke-linejoin="round"/>
+<text x="60" y="378" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">Motorkabel</text>
+<text x="490" y="298" font-size="12" fill="#57606a" text-anchor="start" font-weight="normal">Alle GND gemeinsam:</text>
+<text x="490" y="313" font-size="12" fill="#57606a" text-anchor="start" font-weight="normal">Akku, Platinen, ESP32,</text>
+<text x="490" y="328" font-size="12" fill="#57606a" text-anchor="start" font-weight="normal">Gasgriff, Sensor.</text>
+<text x="20" y="652" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">Platinen-5V am Bus-Stecker nicht anschließen.</text>
+</svg>

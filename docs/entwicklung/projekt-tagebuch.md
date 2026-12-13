@@ -69,6 +69,18 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Beim Verhindern pendelte sich mit Dauer-Vollgas ein kleiner Dauer-Wheelie ein → Begrenzung sinkt jetzt weiter, solange die Front über der Schwelle ist.
 - Startwerte P/I/D aus dem Modell, am Fahrzeug einstellen.
 
+## Erste Inbetriebnahme mit ESP32 (12.12.)
+- ESP32-Firmware per esptool-js im Browser aufgespielt (ohne Arduino IDE), Gasgriff, Schalter und beide Platinen mit Motor laufen.
+- TX/RX zwischen ESP32 und Platine mussten getauscht werden.
+- Beide Platinen antworten, Motor dreht mit dem Gasgriff, Schalter (Rückwärts, Stufen) funktionieren.
+- Diagramme (Gesamtverdrahtung, ESP32-Pinbelegung, SWD) als SVG in `docs/bilder/`.
+
+## Platinen über den ESP32 flashen (12.12.)
+- Ziel: RoboDurden-Updates ohne ST-Link und ohne Aufschrauben, über die Handy-Seite.
+- ESP32 spricht SWD per Bitbanging (GPIO18/19 für #0, 21/22 für #1), hält den GD32 an, löscht nur die nötigen 1-KB-Seiten, schreibt Halbwörter, prüft alles zurück, startet neu.
+- Nicht blockierend: eine Seite pro Durchlauf, Webserver bleibt erreichbar, Motoren bekommen 0.
+- Getestet gegen einen bitgenau simulierten GD32 (`firmware/swdflash/swd_sim.c`), auch WAIT-Antworten, Ausleseschutz, Schreibschutz, verfälschte Bytes.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.

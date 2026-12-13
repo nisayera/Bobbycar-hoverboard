@@ -2,6 +2,10 @@
 
 ## Übersicht
 
+![Gesamtverdrahtung: Akku, DC-DC, ESP32, Gasgriff, Sensor, Platinen und Motoren](bilder/gesamtverdrahtung.svg)
+
+Dasselbe als Ablaufdiagramm:
+
 ```mermaid
 flowchart LR
     AKKU["Akku 36 V<br/>(Sicherung + Schalter)"] --> P0["Platine #0"]
@@ -35,6 +39,8 @@ Der Griff hat drei Stecker:
 
 ## ESP32-Anschlüsse
 
+![ESP32-Pinbelegung](bilder/esp32-pinbelegung.svg)
+
 | ESP32 | Verbunden mit |
 |---|---|
 | 5V / VIN | Gasgriff rot; im Fahrzeug Ausgang des DC-DC-Wandlers |
@@ -47,7 +53,10 @@ Der Griff hat drei Stecker:
 | **GPIO16** (RX2) | TX von Platine **#0** (TX von #1 bleibt frei) |
 | **GPIO32** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
 | **GPIO33** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
-| GPIO18/19, 21/22 | frei gehalten für späteres Flashen per SWD (#0 DIO/CLK, #1 DIO/CLK), aktuell ungenutzt |
+| **GPIO18 / GPIO19** | optional: SWDIO / SWCLK von Platine **#0** (GD32 Pin 34 / 37) zum Flashen über den ESP32 ([2.7](2-platinen-flashen.md#27-später-updates-über-den-esp32-ohne-st-link)) |
+| **GPIO21 / GPIO22** | optional: SWDIO / SWCLK von Platine **#1** |
+
+Die Pin-Reihenfolge im Bild gilt für das übliche 30-polige ESP32-DevKit (USB unten). Bei anderen Boards zählt die Beschriftung auf der Platine.
 
 Die Schalter-Eingänge nutzen die internen Pull-ups des ESP32, es braucht keine weiteren Widerstände.
 
@@ -62,6 +71,8 @@ Die Schalter-Eingänge nutzen die internen Pull-ups des ESP32, es braucht keine 
 | RX | GPIO17 (bei beiden) |
 | 5V | **nicht anschließen** (führt nur Spannung, solange der Taster gedrückt ist) |
 
+**Antwortet die Platine nicht** (Handy-Seite zeigt "keine Antwort"), sind TX und RX am Stecker vertauscht: Die Beschriftung am Platinen-Stecker kann je nach Kabel aus Sicht der Platine oder der Fernbedienung gemeint sein. Dann die beiden Adern am ESP32 (GPIO16 und GPIO17) tauschen. Beim ersten Aufbau war das nötig; danach liefen beide Platinen.
+
 Die TX-Ausgänge der beiden Platinen dürfen nicht zusammengeschaltet werden. Deshalb kommen Rückmeldungen (Spannung, Strom, Drehzahl) beim ESP32 nur von #0 an; auf der Handy-Seite steht bei "Antwort #0 / #1" für #1 deshalb "nie".
 
 Das alte Master-Slave-Kabel zwischen den Platinen wird nicht mehr gebraucht.
@@ -71,5 +82,11 @@ Das alte Master-Slave-Kabel zwischen den Platinen wird nicht mehr gebraucht.
 - Motor-Phasen (3 dicke Kabel) und Hall-Stecker (5-polig) wie im Original an die Platinen.
 - Akku-Plus über Sicherung und Hauptschalter an beide Platinen und an den DC-DC-Wandler.
 - Ein/Aus: die Platinen halten sich nach Druck auf den Original-Taster selbst (Selbsthaltung PA3). Für Tests kann J1 mit einem Jumper überbrückt werden – dann sind sie an, solange Spannung anliegt.
+
+## SWD-Leitungen zum Flashen (optional)
+
+![SWD-Verkabelung](bilder/swd-verkabelung.svg)
+
+Die Platinen haben oft schon eine SWD-Leiste mit 3V3, CLK, DIO und GND. Daran kommen nur CLK, DIO und GND zum ESP32, **kein 3V3**. Einzelheiten und Ablauf: [2.7](2-platinen-flashen.md#27-später-updates-über-den-esp32-ohne-st-link).
 
 Weiter mit [4. ESP32 einrichten](4-esp32-einrichten.md).

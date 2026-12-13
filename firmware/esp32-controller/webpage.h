@@ -212,6 +212,17 @@ nav a.on{color:var(--acc);background:#13202b}
  <div class="card"><h2>Zurücksetzen</h2>
   <button class="w" onclick="defaults()">Werkseinstellungen (Passwort bleibt)</button>
  </div>
+ <div class="card"><h2>Platinen flashen</h2>
+  <div class="h" style="color:var(--mut);font-size:13px">Neue Firmware per SWD auf eine Hoverboard-Platine schreiben. Braucht die SWD-Drähte (#0: GPIO18/19, #1: GPIO21/22). Nur im Stillstand, Fahrzeug aufgebockt.</div>
+  <div class="axes" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-fb="0">Platine #0</button><button data-fb="1">Platine #1</button></div>
+  <button onclick="flProbe()">Verbindung testen</button>
+  <input type="file" id="flfile" accept=".bin" style="margin-top:12px;width:100%;color:var(--mut)">
+  <div class="sw" style="margin-top:10px"><span style="font-size:14px">Fahrzeug aufgebockt, richtige Datei für die gewählte Platine</span><label class="tg"><input type="checkbox" id="flok"><span></span></label></div>
+  <button class="w" id="flgo" onclick="flStart()">Flashen</button>
+  <div class="kv" style="margin-top:12px"><span>Status</span><b id="flst">-</b></div>
+  <div class="wh" style="margin-top:6px"><div class="lvl"><i id="flbar" style="width:0%"></i></div><b id="flpct">0 %</b></div>
+  <div class="h" id="flmsg" style="color:var(--mut);font-size:12px;margin-top:6px"></div>
+ </div>
 </section>
 
 <nav>
@@ -265,6 +276,10 @@ async function poll(){
   [0,1].forEach(i=>{const t=d['t'+i];$('a'+i).textContent=fresh(t)?t.amp.toFixed(1)+' A':'-';$('s'+i).textContent=fresh(t)?'':'(keine Antwort)';
    $('ab'+i).style.width=fresh(t)?Math.min(100,Math.abs(t.amp)/15*100)+'%':'0';});
   $('pend').style.display=d.pending?'block':'none';
+  const fl=d.fl;
+  if(fl&&(fl.active||fl.st!='BEREIT')){$('flst').textContent=fl.st+(fl.board>=0?' (#'+fl.board+')':'');
+   $('flst').style.color=fl.st=='FERTIG'?'var(--ok)':(fl.st=='FEHLER'?'var(--bad)':'var(--acc)');
+   $('flbar').style.width=fl.pct+'%';$('flpct').textContent=fl.pct+' %';$('flmsg').textContent=fl.msg;$('flgo').disabled=fl.active;}
   // Wheelie
   const wh=d.wh;
   if(wh){const on=wh.st!='AUS';$('whbox').style.display=on?'flex':'none';$('whst').textContent=WHT[wh.st]||wh.st;
@@ -289,6 +304,22 @@ async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('i
  try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
 async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
 async function level(){try{const r=await post('/api/level');toast(r.msg||'',!r.ok);}catch(e){toast('keine Verbindung',1);}}
+let flBoard=0;
+function paintFb(){document.querySelectorAll('.axes button[data-fb]').forEach(b=>b.classList.toggle('on',+b.dataset.fb==flBoard));}
+document.querySelectorAll('.axes button[data-fb]').forEach(b=>b.addEventListener('click',()=>{flBoard=+b.dataset.fb;paintFb();}));paintFb();
+async function flProbe(){try{const r=await post('/api/flashprobe',{board:flBoard});toast(r.msg||'',!r.ok);$('flmsg').textContent=r.msg||'';}catch(e){toast('keine Verbindung',1);}}
+async function flStart(){
+ const f=$('flfile').files[0];
+ if(!f){toast('erst eine .bin-Datei wählen',1);return;}
+ if(!$('flok').checked){toast('erst bestätigen: aufgebockt, richtige Datei',1);return;}
+ const m=f.name.match(/#\s*([01])/);
+ if(m&&+m[1]!=flBoard){toast('Datei ist für #'+m[1]+', gewählt ist #'+flBoard,1);return;}
+ if(f.size>65536){toast('Datei zu groß (max. 64 KB)',1);return;}
+ const fd=new FormData();fd.append('fw',f,f.name);
+ $('flmsg').textContent='lade hoch …';
+ try{const r=await (await fetch('/api/flash?board='+flBoard,{method:'POST',body:fd})).json();toast(r.msg||'',!r.ok);$('flmsg').textContent=r.msg||'';$('flok').checked=false;}
+ catch(e){toast('Hochladen fehlgeschlagen',1);}
+}
 async function setPass(){try{const r=await post('/api/password',{pass:$('pass').value});toast(r.msg||'',!r.ok);$('pass').value='';}catch(e){toast('keine Verbindung',1);}}
 async function defaults(){if(!confirm('Alle Einstellungen auf Werkseinstellung?'))return;try{const r=await post('/api/defaults');setDirty(false);loaded=false;toast(r.msg||'');}catch(e){toast('keine Verbindung',1);}}
 </script></body></html>)HTML";

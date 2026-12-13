@@ -452,8 +452,11 @@ def make_handler(sim, page, key=None):
             if not self._authorized():
                 return self._send(403, "verboten", "text/plain")
             n = int(self.headers.get("Content-Length", "0") or 0)
-            a = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
+            body = self.rfile.read(n)
             p = urlparse(self.path).path
+            if p in ("/api/flash", "/api/flashprobe"):
+                return self._json({"ok": False, "msg": "Platinen flashen geht nur am echten ESP32"})
+            a = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace")).items()}
             if p == "/api/settings":
                 return self._json(sim.set_settings(a))
             if p == "/api/calib":
