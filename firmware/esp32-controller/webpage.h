@@ -114,6 +114,7 @@ nav a.on{color:var(--acc);background:#13202b}
   <div class="out"><i id="outbar"></i></div>
   <div style="display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px"><span>rückwärts</span><span>Sollwert <b id="out" style="color:var(--fg)">0</b></span><span>vorwärts</span></div>
   <div class="wh" id="whbox" style="display:none"><span>Wheelie</span><b id="whst">-</b><div class="lvl"><i id="whlim"></i></div><b id="whpitch">-</b></div>
+   <button class="p" id="armbtn" style="width:100%;margin-top:12px;padding:14px;font-size:16px" onclick="arm()">Scharf schalten</button>
   <div class="note" id="pend">Neue Einstellungen werden übernommen, sobald das Fahrzeug steht.</div>
  </div>
  <div class="row2">
@@ -283,6 +284,7 @@ async function poll(){
   [0,1].forEach(i=>{const t=d['t'+i];$('a'+i).textContent=fresh(t)?t.amp.toFixed(1)+' A':'-';$('s'+i).textContent=fresh(t)?'':'(keine Antwort)';
    $('ab'+i).style.width=fresh(t)?Math.min(100,Math.abs(t.amp)/15*100)+'%':'0';});
   $('pend').style.display=d.pending?'block':'none';
+  const ab=$('armbtn');ab.textContent=d.armed?'Sperren (Fahrzeug ist scharf)':'Scharf schalten';ab.className=d.armed?'':'p';
   const fl=d.fl;
   if(fl&&(fl.active||fl.st!='BEREIT')){$('flst').textContent=fl.st+(fl.board>=0?' (#'+fl.board+')':'');
    $('flst').style.color=fl.st=='FERTIG'?'var(--ok)':(fl.st=='FEHLER'?'var(--bad)':'var(--acc)');
@@ -309,6 +311,7 @@ async function poll(){
 setInterval(poll,400);poll();
 async function save(){const d={};F.forEach(id=>{const v=val(id);if(v!==''&&!isNaN(+v))d[id]=v;});d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;d.whMode=whMode;
  try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
+async function arm(){try{const r=await post('/api/arm',{on:state.armed?0:1});toast(r.msg||'',!r.ok);poll();}catch(e){toast('keine Verbindung',1);}}
 async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
 async function level(){try{const r=await post('/api/level');toast(r.msg||'',!r.ok);}catch(e){toast('keine Verbindung',1);}}
 let flBoard=0;

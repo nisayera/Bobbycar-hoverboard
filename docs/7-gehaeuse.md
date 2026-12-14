@@ -37,4 +37,4 @@ Am Gasgriff-Kabel werden schwarz, gelb und violett vorher zu einer Masseleitung 
 
 ## Fahrfreigabe
 
-Ein Taster an GPIO33 gibt die Motoren frei: einmal drücken = scharf (Doppelton), nochmal = gesperrt (ein langer Ton). Nach jedem Start ist gesperrt. Scharf wird nur bei losgelassenem Gas und ohne Fehler. Gaskabel ab oder Fehler sperrt sofort. Der Ton kommt von einem Piezo an GPIO32 (zum Beispiel der von der Motorplatine abgelötete). Das ist **kein Not-Aus**: dafür bleibt ein Hauptschalter in der Akkuleitung.
+Die Motoren gibt der Knopf **Scharf schalten** auf der Startseite der Handy-Seite frei (kein Taster am ESP32): einmal tippen = scharf (Doppelton), nochmal = gesperrt (ein langer Ton). Nach jedem Start ist gesperrt. Scharf wird nur bei losgelassenem Gas und ohne Fehler. Gaskabel ab oder Fehler sperrt sofort. Der Ton kommt von einem Piezo an GPIO32 (zum Beispiel der von der Motorplatine abgelötete). Das ist **kein Not-Aus**: dafür bleibt ein Hauptschalter in der Akkuleitung.
