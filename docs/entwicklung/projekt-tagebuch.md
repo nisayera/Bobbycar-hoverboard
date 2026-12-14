@@ -89,6 +89,10 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Stecker (JST-XH-Art, bewusst unterschiedliche Polzahl gegen Verwechseln): Gasgriff 6, Platine #0 4, Platine #1 3, Akku zum Regler 2.
 - Offen: Regler-Modul für 36-42 V ist mit LM2596 und 35-V-Kondensatoren zu knapp (am Labornetzteil bis 32 V ok, am Fahrzeug Modul mit mindestens 60 V verwenden). Platine mit 3-Pin-Kabel muss als #1 geflasht sein. Lochabstand der Motorplatine mit der Prüfschablone gegenprüfen.
 
+## Töne und Flash-Webseite (14.12.)
+- Summer (GPIO32) kann jetzt Melodien: Startmelodie, Flashen läuft, Flashen fertig (Fanfare), Flashen fehlgeschlagen (tief abwärts). Ein aktiver Summer behält seine feste Tonhöhe, dann zählen Länge und Pausen.
+- Flash-Webseite `docs/flash/` (ESP Web Tools): Firmware in vier Teilen (Bootloader, Partitionen, boot_app0, Programm), damit die gespeicherten Einstellungen erhalten bleiben. Dazu die Platinen-Dateien `uartBus #0/#1` (RoboDurden 2.1.4, unverändert, GPL-3.0).
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.

@@ -6,7 +6,9 @@
 2. Boardverwalter: Paket **"esp32" von Espressif** installieren, Board **"ESP32 Dev Module"** wählen.
 3. Den Ordner [`firmware/esp32-controller/`](../firmware/esp32-controller/) öffnen (`esp32-controller.ino`). Im selben Ordner liegen `webpage.h`, `throttle.h`, `throttle.c`, `wheelie.h`, `wheelie.c`, `swdflash.h` und `swdflash.c` – die werden automatisch mitkompiliert.
 
-**Ohne Arduino IDE:** Eine fertige Datei für Adresse 0x0 lässt sich in Chrome mit [esptool-js](https://espressif.github.io/esptool-js/) aufspielen (Baudrate 460800, Flash Address 0x0, "Erase all" nicht anhaken). So bleiben die Einstellungen erhalten. Keine zusätzlichen Bibliotheken nötig.
+**Am einfachsten: Flash-Webseite.** Auf der Projekt-Webseite (GitHub Pages, Ordner [`docs/flash/`](flash/index.html)) den ESP32 per USB in Chrome oder Edge flashen, ohne Arduino IDE und ohne Installation. Dort liegen auch die Platinen-Dateien `uartBus #0/#1` zum Herunterladen. Die Einstellungen im ESP32 bleiben erhalten. Neue Firmware dafür bauen: `sh tools/update-flash-site.sh` (siehe Skript).
+
+**Ohne Arduino IDE (esptool-js):** Eine fertige Datei für Adresse 0x0 lässt sich in Chrome mit [esptool-js](https://espressif.github.io/esptool-js/) aufspielen (Baudrate 460800, Flash Address 0x0, "Erase all" nicht anhaken). So bleiben die Einstellungen erhalten. Keine zusätzlichen Bibliotheken nötig.
 4. Hochladen, seriellen Monitor auf **115200 Baud** stellen.
 
 Beim Start erscheint im seriellen Monitor u. a.:

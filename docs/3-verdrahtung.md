@@ -54,7 +54,7 @@ Der Griff hat drei Stecker:
 | **GPIO13** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
 | **GPIO14** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
 | **GPIO33** | Taster nach GND: Fahrfreigabe ein/aus (einmal drücken = scharf, nochmal = gesperrt) |
-| **GPIO32** | Piezo-Summer nach GND (optional): Doppelton = scharf, ein langer Ton = gesperrt, 3 kurze = abgelehnt |
+| **GPIO32** | Piezo-Summer nach GND (optional): Doppelton = scharf, ein langer Ton = gesperrt, 3 kurze = abgelehnt; außerdem Startmelodie (3 Töne aufwärts) beim Einschalten, beim Flashen einer Platine zwei Töne aufwärts, danach Fanfare (fertig) oder zwei tiefe Töne (Fehler) |
 | **GPIO18 / GPIO19** | optional: SWDIO / SWCLK von Platine **#0** (GD32 Pin 34 / 37) zum Flashen über den ESP32 ([2.7](2-platinen-flashen.md#27-später-updates-über-den-esp32-ohne-st-link)) |
 | **GPIO21 / GPIO22** | optional: SWDIO / SWCLK von Platine **#1** |
 

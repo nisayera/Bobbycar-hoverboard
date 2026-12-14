@@ -1,7 +1,7 @@
 // PC-Test fuer esp32-controller.ino (Gas-Logik, uartBus-Frames, Rueckmeldung, Einstellseite)
 #include "Arduino.h"
 #include "Wire.h"
-uint32_t g_ms=0; int g_mv=418; int g_pins[64]; int g_wr[64]; int g_beepEdges=0; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
+uint32_t g_ms=0; int g_mv=418; int g_pins[64]; int g_wr[64]; int g_beepEdges=0; int g_lastHz=0; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
 std::map<std::string,std::vector<uint8_t>> Preferences::store;
 bool g_imu_present=true; float g_imu_pitch=0, g_imu_rate=0; TwoWire Wire;
 // SWD: Platine #0 (GPIO18/19) ist der simulierte GD32, an #1 (GPIO21/22) haengt nichts
@@ -21,6 +21,7 @@ int fails=0; void chk(bool c,const char*m){printf("%s %s\n",c?"ok:  ":"FAIL:",m)
 int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 Grad schief eingebaut
  Serial.quiet=true; setup();
  chk(WiFi.ssid=="Bobbycar" && WiFi.pass=="bobby-A1B2C3","WLAN Bobbycar mit Start-Passwort aus Chip-Nummer");
+ run(400); chk(g_lastHz==3136 && g_beepEdges==3 && g_wr[PIN_BUZZER]==LOW,"Start: aufsteigende Melodie (3 Toene), danach ruhig");
  g_mv=2100; run(2000); chk(lastSpeed[0]==0&&lastSpeed[1]==0,"Start mit Vollgas: gesperrt");
  g_mv=418; run(1000); g_mv=2100; run(3000); chk(lastSpeed[0]==0&&!armed,"ohne Taster: Motoren 0 trotz Gas, Zustand GESPERRT");
  g_mv=418; run(1500); int e0=g_beepEdges; press(); run(400); chk(armed && g_beepEdges-e0==2,"Taster im Leerlauf: scharf, Doppelton");
@@ -131,6 +132,7 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"mode\":\"FLASHEN\"")!=std::string::npos && st.find("\"fl\":{\"st\":")!=std::string::npos,"Status zeigt FLASHEN");
  g_mv=2100; int maxOut=0, loops=0; while(flashActive && loops<20000){reply(0);run(5);loops++; maxOut=std::max(maxOut,(int)std::abs(lastSpeed[0]));}
  chk(!flashActive && fjob.state==FJ_DONE,"Flashen fertig");
+ chk(g_lastHz==2093 || g_lastHz==2637 || g_lastHz==3136 || g_lastHz==4186,"Fertig-Fanfare laeuft"); run(800); chk(g_lastHz==4186 && g_wr[PIN_BUZZER]==LOW,"Fertig-Fanfare zu Ende (hoechster Ton), danach ruhig");
  chk(maxOut==0,"waehrend des Flashens: Motoren 0 trotz Vollgas");
  chk(memcmp(T.flash,fw.data(),fw.size())==0 && T.resets==1,"Firmware Byte fuer Byte auf der Platine, Platine neu gestartet");
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FERTIG\",\"active\":false,\"pct\":100")!=std::string::npos,"Status: FERTIG 100 %");
@@ -140,6 +142,7 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
  r=server.callUpload("/api/flash",{{"board","1"}},fw); for(int i=0;i<200 && flashActive;i++){reply(0);run(25);}
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FEHLER\"")!=std::string::npos && st.find("keine Antwort")!=std::string::npos,"Flashen #1 ohne Kabel: FEHLER keine Antwort");
+ run(1000); chk(g_lastHz==1047 && g_wr[PIN_BUZZER]==LOW,"Fehlschlag: tiefer abwaerts-Ton");
  chk(bad==0&&frames>100,"alle Frames gueltig (CRC)");
  std::string page=server.call(HTTP_GET,"/"); f=fopen("/tmp/page.html","w");fputs(page.c_str(),f);fclose(f);
  printf("Frames %d, Fehler %d\n%s\n",frames,bad,fails?"FEHLGESCHLAGEN":"ALLE TESTS BESTANDEN"); return fails;}

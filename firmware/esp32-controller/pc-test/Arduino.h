@@ -29,7 +29,9 @@ inline uint32_t millis(){return g_ms;}
 extern void (*g_pin_mode_hook)(int,int); extern void (*g_pin_write_hook)(int,int); extern int (*g_pin_read_hook)(int);
 #define ESP_ARDUINO_VERSION_MAJOR 3
 extern int g_wr[64]; extern int g_beepEdges;
+extern int g_lastHz;
 inline void ledcAttach(int,int,int){}
+inline void ledcWriteTone(int p,int hz){ int h=hz?HIGH:LOW; if(h==HIGH && g_wr[p]==LOW) g_beepEdges++; g_wr[p]=h; if(hz) g_lastHz=hz; }
 inline void ledcWrite(int p,int v){ int h=v?HIGH:LOW; if(h==HIGH && g_wr[p]==LOW) g_beepEdges++; g_wr[p]=h; }
 inline void pinMode(int p,int m){ if(g_pin_mode_hook) g_pin_mode_hook(p,m); }
 inline void digitalWrite(int p,int v){ g_wr[p]=v; if(g_pin_write_hook) g_pin_write_hook(p,v); }
