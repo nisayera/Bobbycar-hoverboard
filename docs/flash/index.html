@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bobbycar flashen</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --mute:#57606a; --card:#f6f8fa; --line:#d0d7de; --acc:#0969da; --ok:#1a7f37; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --mute:#9198a1; --card:#161b22; --line:#30363d; --acc:#4493f8; --ok:#3fb950; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:0 0 10px; }
+  .sub { color:var(--mute); margin:0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin:0 0 16px; }
+  ol, ul { margin:8px 0 0; padding-left:22px; }
+  li { margin:4px 0; }
+  code { background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:.92em; }
+  a { color:var(--acc); }
+  .btnrow { margin:14px 0 6px; }
+  esp-web-install-button button, a.btn { display:inline-block; background:var(--acc); color:#fff; border:0; border-radius:8px; padding:11px 20px; font:600 16px system-ui,sans-serif; text-decoration:none; cursor:pointer; }
+  a.btn.alt { background:var(--bg); color:var(--acc); border:1px solid var(--acc); margin:4px 8px 4px 0; }
+  .warn { border-left:4px solid #bf8700; padding:6px 12px; background:var(--bg); margin:12px 0 0; }
+  .note { color:var(--mute); font-size:14px; margin:8px 0 0; }
+  table { border-collapse:collapse; width:100%; margin-top:8px; font-size:15px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .hash { font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--mute); word-break:break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bobbycar flashen</h1>
+  <p class="sub">ESP32-Steuerung per USB aus dem Browser aufspielen. Stand der Firmware: 14.12.2026.</p>
+
+  <section>
+    <h2>1. ESP32 flashen</h2>
+    <ol>
+      <li>ESP32 per USB-Kabel (mit Datenleitungen) an einen Computer anschließen.</li>
+      <li>Diese Seite in <strong>Chrome</strong> oder <strong>Edge</strong> am Computer öffnen. Safari, Firefox und Handy-Browser können das nicht (kein Web Serial).</li>
+      <li>Auf <strong>Installieren</strong> klicken, den Anschluss des ESP32 auswählen und bestätigen.</li>
+      <li>Warten, bis "Installation abgeschlossen" erscheint. Der ESP32 startet neu und spielt die Start-Melodie.</li>
+    </ol>
+    <div class="btnrow">
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">Installieren</button>
+        <span slot="unsupported">Dieser Browser unterstützt kein Web Serial. Bitte Chrome oder Edge am Computer benutzen.</span>
+        <span slot="not-allowed">Diese Seite muss über https geöffnet werden.</span>
+      </esp-web-install-button>
+    </div>
+    <p class="note">Die gespeicherten Einstellungen (Stufen, Kalibrierung, WLAN-Passwort) bleiben erhalten, weil nur Programm, Bootloader und Partitionstabelle geschrieben werden. Meldet sich der Anschluss nicht oder bricht der Vorgang ab, beim Verbinden die <code>BOOT</code>-Taste am ESP32 gedrückt halten.</p>
+    <p class="warn">Fahrzeug aufbocken oder Akku ab, solange geflasht wird. Beim Neustart sind die Motoren gesperrt, bis der Taster gedrückt wurde.</p>
+  </section>
+
+  <section>
+    <h2>2. Danach: WLAN und Handy-Seite</h2>
+    <ul>
+      <li>WLAN <code>Bobbycar</code>, Startpasswort <code>bobby-</code> plus sechs Zeichen aus der Chip-Nummer (steht in der Seriell-Konsole, siehe <a href="https://github.com/nisayera/Bobbycar-hoverboard/blob/main/docs/4-esp32-einrichten.md">ESP32 einrichten</a>).</li>
+      <li>Seite öffnen: <code>http://192.168.4.1</code></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. Platinen-Firmware (zum Aufspielen über die Handy-Seite)</h2>
+    <p>Auf dem Handy herunterladen, dann in der Handy-Seite unter <strong>System → Platinen flashen</strong> die passende Platine wählen und die Datei hochladen. Der Dateiname enthält <code>#0</code> oder <code>#1</code>, damit die Seite die Zuordnung prüfen kann.</p>
+    <div>
+      <a class="btn alt" href="boards/uartBus-0.bin" download="hoverboard 2.1.4 single uartBus #0.bin">Platine #0 herunterladen</a>
+      <a class="btn alt" href="boards/uartBus-1.bin" download="hoverboard 2.1.4 single uartBus #1.bin">Platine #1 herunterladen</a>
+    </div>
+    <p class="note">Es sind RoboDurdens fertige Binaries "hoverboard 2.1.4 single uartBus" (GPL-3.0), unverändert aus <a href="https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x">RoboDurden/Hoverboard-Firmware-Hack-Gen2.x</a>. Quellcode: <a href="https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32">RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32</a>. Nur für das Layout Gen2.1.4.</p>
+    <p class="hash">#0: MD5 1ddc34578606efeb1f81abc576d58431 &nbsp;·&nbsp; #1: MD5 d25d0e8601bfc7efc276db6b928f620d</p>
+  </section>
+
+  <section>
+    <h2>Was der Summer bedeutet</h2>
+    <table>
+      <tr><th>Ton</th><th>Bedeutung</th></tr>
+      <tr><td>Drei Töne aufwärts</td><td>ESP32 ist gestartet (Motoren gesperrt)</td></tr>
+      <tr><td>Doppelton</td><td>Taster: Fahrfreigabe an (scharf)</td></tr>
+      <tr><td>Ein langer Ton</td><td>Fahrfreigabe aus (gesperrt)</td></tr>
+      <tr><td>Dreimal kurz</td><td>abgelehnt oder Fehler (Gas loslassen, Gaskabel prüfen)</td></tr>
+      <tr><td>Zwei Töne aufwärts</td><td>Platine wird geflasht</td></tr>
+      <tr><td>Fanfare (vier Töne aufwärts)</td><td>Platine fertig geflasht</td></tr>
+      <tr><td>Zwei tiefe Töne abwärts</td><td>Flashen fehlgeschlagen, Meldung steht auf der Handy-Seite</td></tr>
+    </table>
+    <p class="note">Ein aktiver Summer hat eine feste Tonhöhe; dann unterscheiden sich die Signale nur durch Länge und Pausen.</p>
+  </section>
+
+  <section>
+    <h2>Mehr</h2>
+    <ul>
+      <li><a href="https://github.com/nisayera/Bobbycar-hoverboard">Projekt auf GitHub</a> mit Doku, Verdrahtung und Quellcode</li>
+      <li>Alles in einer Datei für Adresse 0x0 (esptool, ohne Erhalt der Einstellungen): <a href="firmware/bobbycar-esp32-komplett.bin">bobbycar-esp32-komplett.bin</a></li>
+    </ul>
+    <p class="hash">firmware.bin: MD5 c25d3e79ac054c84199bb6573709740d &nbsp;·&nbsp; komplett.bin: MD5 c07ff61287aeb60a6a7ccfda48be104d</p>
+  </section>
+</main>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</body>
+</html>

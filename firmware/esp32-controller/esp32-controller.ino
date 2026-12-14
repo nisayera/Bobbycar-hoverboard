@@ -61,6 +61,10 @@
 #include "swdflash.h"
 #include "webpage.h"
 
+// Ton fuer den Summer (vor allen Funktionen, damit die automatischen Arduino-Prototypen den Typ kennen)
+struct Note { uint16_t hz; uint16_t ms; };   // hz 0 = Pause
+#define N_(hz, ms) { (hz), (ms) }
+
 // ---------------- feste Einstellungen ----------------
 #define PIN_THROTTLE      34
 #define PIN_REVERSE       25
@@ -390,14 +394,14 @@ static bool     calibMode = false;
 static bool     armed = false;     // Fahrfreigabe per Taster, nach jedem Start gesperrt
 static int16_t  cmd = 0;           // tatsaechlich gesendeter Sollwert (bei gesperrt: weich auf 0)
 
-// ---------------- Summer (nicht blockierend, nur an/aus-Muster fuer aktiven Summer) ----------------
+// ---------------- Summer (nicht blockierend, Toene als Folge aus Frequenz und Dauer) ----------------
 #define BUZZER_HZ 2700   // Piezo der Motorplatine ist meist passiv: braucht Rechteck, hier per LEDC
-static void buzzerSet(bool on)
+static void buzzerTone(uint16_t hz)   // 0 = still
 {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PIN_BUZZER, on ? 128 : 0);
+  ledcWriteTone(PIN_BUZZER, hz);
 #else
-  ledcWrite(0, on ? 128 : 0);
+  ledcWriteTone(0, hz);
 #endif
 }
 static void buzzerInit()
@@ -407,28 +411,34 @@ static void buzzerInit()
 #else
   ledcSetup(0, BUZZER_HZ, 8); ledcAttachPin(PIN_BUZZER, 0);
 #endif
-  buzzerSet(false);
+  buzzerTone(0);
 }
 
-static const uint16_t BEEP_ARM[]    = {120, 90, 120};            // an, aus, an: Doppelton = scharf
-static const uint16_t BEEP_DISARM[] = {450};                     // ein langer Ton = gesperrt
-static const uint16_t BEEP_REFUSE[] = {60, 60, 60, 60, 60};      // dreimal kurz = abgelehnt/Fehler
-static const uint16_t *beepSeq = nullptr;
+// Ein aktiver Summer gibt immer seine feste Tonhoehe aus; die Muster bleiben ueber Laenge und Pausen unterscheidbar.
+static const Note BEEP_ARM[]    = { N_(BUZZER_HZ,120), N_(0,90), N_(BUZZER_HZ,120) };   // Doppelton = scharf
+static const Note BEEP_DISARM[] = { N_(BUZZER_HZ,450) };                                 // ein langer Ton = gesperrt
+static const Note BEEP_REFUSE[] = { N_(BUZZER_HZ,60), N_(0,60), N_(BUZZER_HZ,60), N_(0,60), N_(BUZZER_HZ,60) };   // dreimal kurz = abgelehnt/Fehler
+static const Note BEEP_BOOT[]   = { N_(2093,90), N_(0,30), N_(2637,90), N_(0,30), N_(3136,160) };                // aufsteigend = ESP32 gestartet
+static const Note BEEP_FLASH_START[] = { N_(2093,110), N_(3136,110) };                                           // zwei Toene aufwaerts = Flashen laeuft
+static const Note BEEP_FLASH_OK[]    = { N_(2093,90), N_(0,30), N_(2637,90), N_(0,30), N_(3136,90), N_(0,30), N_(4186,260) };   // Fanfare = Platine fertig
+static const Note BEEP_FLASH_FAIL[]  = { N_(1568,250), N_(0,60), N_(1047,500) };                                 // tief abwaerts = Flashen fehlgeschlagen
+static const Note *beepSeq = nullptr;
 static uint8_t  beepLen = 0, beepIdx = 0;
 static uint32_t beepT = 0;
 
-static void beepStart(const uint16_t *seq, uint8_t n)
+static void beepStart(const Note *seq, uint8_t n)
 {
   beepSeq = seq; beepLen = n; beepIdx = 0; beepT = millis();
-  buzzerSet(true);
+  buzzerTone(seq[0].hz);
 }
+#define BEEP(seq) beepStart(seq, (uint8_t)(sizeof(seq) / sizeof((seq)[0])))
 
 static void beepTick(uint32_t now)
 {
-  if (!beepSeq || now - beepT < beepSeq[beepIdx]) return;
+  if (!beepSeq || now - beepT < beepSeq[beepIdx].ms) return;
   beepT = now;
-  if (++beepIdx >= beepLen) { buzzerSet(false); beepSeq = nullptr; return; }
-  buzzerSet(!(beepIdx & 1));
+  if (++beepIdx >= beepLen) { buzzerTone(0); beepSeq = nullptr; return; }
+  buzzerTone(beepSeq[beepIdx].hz);
 }
 
 // Taster: entprellt, reagiert beim Druecken. Scharf nur mit Gas im Leerlauf und ohne Fehler.
@@ -443,11 +453,11 @@ static void handleButton(uint32_t now)
   if (stable != LOW || now - tAct < 300) return;
   tAct = now;
   if (armed) {
-    armed = false; beepStart(BEEP_DISARM, 1); Serial.println("GESPERRT (Taster)");
+    armed = false; BEEP(BEEP_DISARM); Serial.println("GESPERRT (Taster)");
   } else if (!calibMode && st.mode == TH_RUN && out == 0) {
-    armed = true; beepStart(BEEP_ARM, 3); Serial.println("SCHARF (Taster)");
+    armed = true; BEEP(BEEP_ARM); Serial.println("SCHARF (Taster)");
   } else {
-    beepStart(BEEP_REFUSE, 5); Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
+    BEEP(BEEP_REFUSE); Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
   }
 }
 
@@ -569,6 +579,7 @@ static void handleFlashStart()
   swdPinsOn((int)board);
   flashBoard = (int)board;
   flashActive = true;
+  BEEP(BEEP_FLASH_START);
   Serial.printf("Flashen Platine #%ld gestartet, %lu Bytes\n", board, (unsigned long)flashLen);
   flashReply(true, "Flashen gestartet");
 }
@@ -595,6 +606,7 @@ static bool flashService()
     swdPinsOff(flashBoard);
     freeFlashBuf();
     flashActive = false;
+    if (fjob.state == FJ_DONE) BEEP(BEEP_FLASH_OK); else BEEP(BEEP_FLASH_FAIL);
     Serial.printf("Flashen Platine #%d: %s\n", flashBoard, fjob.msg);
   }
   return true;
@@ -768,6 +780,7 @@ void setup()
   Serial.printf("Lagesensor MPU-6050: %s, Wheelie-Kontrolle %s\n", imuFound ? "gefunden" : "nicht gefunden",
                 S.whOn ? "EIN" : "aus");
   setupWeb();
+  BEEP(BEEP_BOOT);
   Serial.println("esp32-controller gestartet: Motoren GESPERRT. Gas loslassen, dann Taster druecken");
 }
 
@@ -827,7 +840,7 @@ void loop()
   } else {
     // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
     if (armed && (calibMode || st.mode == TH_FAULT)) {
-      armed = false; beepStart(BEEP_REFUSE, 5); Serial.println("GESPERRT (Fehler/Kalibrieren)");
+      armed = false; BEEP(BEEP_REFUSE); Serial.println("GESPERRT (Fehler/Kalibrieren)");
     }
     handleButton(now);
 
