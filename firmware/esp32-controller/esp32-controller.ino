@@ -16,9 +16,12 @@
  *   Modus "Halten":     Front mit Gas hochziehen, der ESP32 haelt sie auf dem Zielwinkel. Das Gas bleibt
  *                       die Obergrenze - loslassen = Front kommt runter.
  *
+ * Platinen flashen (optional): Der ESP32 spricht SWD selbst (swdflash.c). Auf der Seite unter "System"
+ * eine .bin hochladen, Platine waehlen, flashen. Nur im Stillstand, Motoren bekommen dabei 0.
+ *
  * Arduino IDE: Board "ESP32 Dev Module" (Paket esp32 von Espressif). Im selben Ordner muessen liegen:
- * throttle.h, throttle.c (Kopie aus firmware/throttle), wheelie.h, wheelie.c (Kopie aus firmware/wheelie)
- * und webpage.h. Keine zusaetzlichen Bibliotheken noetig.
+ * throttle.h, throttle.c (Kopie aus firmware/throttle), wheelie.h, wheelie.c (Kopie aus firmware/wheelie),
+ * swdflash.h, swdflash.c (Kopie aus firmware/swdflash) und webpage.h. Keine zusaetzlichen Bibliotheken noetig.
  *
  * Verdrahtung (ESP32 DevKit, unten anpassbar):
  *   Gasgriff rot (+5 V)   -> 5V/VIN des ESP32
@@ -27,13 +30,15 @@
  *   Rueckwaerts blau      -> GPIO25,  Rueckwaerts gelb -> GND   (verbunden = rueckwaerts)
  *   Stufe braun           -> GPIO26,  Stufe weiss -> GPIO27, Stufe violett -> GND
  *                            (braun-violett = Stufe 1, offen = Stufe 2, weiss-violett = Stufe 3)
- *   Taster (Fahrfreigabe)  -> GPIO33 und GND;  aktiver Summer -> GPIO32 und GND (optional)
+ *   Taster (Fahrfreigabe)  -> GPIO33 und GND;  Piezo-Summer -> GPIO32 und GND (optional)
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
  *   Lagesensor MPU-6050 (GY-521, optional): VCC -> 3V3, GND -> GND, SDA -> GPIO13, SCL -> GPIO14
  *     (AD0 offen oder GND = Adresse 0x68). Flach und fest am Rahmen, Bauteilseite oben; welche Achse
  *     nach vorn zeigt, wird auf der Seite eingestellt (Aufdruck X/Y auf dem Modul).
+ *   SWD zum Flashen der Platinen (optional): #0 SWDIO -> GPIO18, SWCLK -> GPIO19;
+ *     #1 SWDIO -> GPIO21, SWCLK -> GPIO22 (am GD32: SWDIO = Pin 34 / PA13, SWCLK = Pin 37 / PA14).
  *   Reserviert fuer spaeteres Flashen per SWD: GPIO18/19 (#0 DIO/CLK), GPIO21/22 (#1 DIO/CLK).
  *
  * Sicherheit:
@@ -53,6 +58,7 @@
 #include <stddef.h>
 #include "throttle.h"
 #include "wheelie.h"
+#include "swdflash.h"
 #include "webpage.h"
 
 // ---------------- feste Einstellungen ----------------
@@ -67,6 +73,11 @@
 #define PIN_IMU_SDA       13
 #define PIN_IMU_SCL       14
 #define IMU_ADDR          0x68
+#define PIN_SWD0_DIO      18
+#define PIN_SWD0_CLK      19
+#define PIN_SWD1_DIO      21
+#define PIN_SWD1_CLK      22
+#define FLASH_MAX_BYTES   65536   // GD32F130C8: 64 KB
 #define BUS_BAUD          19200
 #define SLAVE_LEFT        0
 #define SLAVE_RIGHT       1
@@ -467,21 +478,145 @@ static String settingsJson()
   return String(b);
 }
 
+// ---------------- Platinen flashen (SWD) ----------------
+struct SwdPins { uint8_t dio, clk; };
+static SwdPins swdPins[2] = { { PIN_SWD0_DIO, PIN_SWD0_CLK }, { PIN_SWD1_DIO, PIN_SWD1_CLK } };
+
+static void swClk(void *c, int l)  { digitalWrite(((SwdPins *)c)->clk, l ? HIGH : LOW); }
+static void swOut(void *c, int l)  { digitalWrite(((SwdPins *)c)->dio, l ? HIGH : LOW); }
+static void swDir(void *c, int o)  { pinMode(((SwdPins *)c)->dio, o ? OUTPUT : INPUT_PULLUP); }
+static int  swIn(void *c)          { return digitalRead(((SwdPins *)c)->dio) == HIGH; }
+static void swDelay(void *)        { delayMicroseconds(1); }
+
+static flash_job_t fjob;
+static bool     flashActive = false;
+static int      flashBoard = -1;
+static uint8_t *flashBuf = NULL;
+static uint32_t flashLen = 0;
+static bool     flashOverflow = false;
+
+static swd_io_t swdIo(int board)
+{
+  swd_io_t io = { swClk, swOut, swDir, swIn, swDelay, &swdPins[board] };
+  return io;
+}
+
+static void swdPinsOn(int board)
+{
+  pinMode(swdPins[board].clk, OUTPUT);
+  digitalWrite(swdPins[board].clk, LOW);
+  pinMode(swdPins[board].dio, INPUT_PULLUP);
+}
+
+static void swdPinsOff(int board)
+{
+  pinMode(swdPins[board].clk, INPUT);           // hochohmig: stoert die Platine im Betrieb nicht
+  pinMode(swdPins[board].dio, INPUT);
+}
+
+static void freeFlashBuf()
+{
+  if (flashBuf) free(flashBuf);
+  flashBuf = NULL;
+  flashLen = 0;
+}
+
+static bool standstill();
+
+static const char *flashBlocked()
+{
+  if (flashActive) return "Flashen laeuft schon";
+  if (calibMode) return "erst Kalibrieren beenden";
+  if (out != 0 || !standstill()) return "nur im Stillstand (Gas los, Raeder stehen)";
+  return NULL;
+}
+
+static void handleFlashUpload()
+{
+  HTTPUpload &up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    if (flashActive) return;
+    freeFlashBuf();
+    flashOverflow = false;
+    flashBuf = (uint8_t *)malloc(FLASH_MAX_BYTES);
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (flashActive || !flashBuf) return;
+    if (flashLen + up.currentSize > FLASH_MAX_BYTES) { flashOverflow = true; return; }
+    memcpy(flashBuf + flashLen, up.buf, up.currentSize);
+    flashLen += up.currentSize;
+  } else if (up.status == UPLOAD_FILE_ABORTED) {
+    if (!flashActive) freeFlashBuf();
+  }
+}
+
+static void flashReply(bool ok, const char *msg)
+{
+  char b[200];
+  snprintf(b, sizeof b, "{\"ok\":%s,\"msg\":\"%s\"}", ok ? "true" : "false", msg);
+  sendJson(b);
+}
+
+static void handleFlashStart()
+{
+  long board = server.hasArg("board") ? server.arg("board").toInt() : -1;
+  const char *why = flashBlocked();
+  if (why) { if (!flashActive) freeFlashBuf(); flashReply(false, why); return; }
+  if (board != 0 && board != 1) { freeFlashBuf(); flashReply(false, "Platine 0 oder 1 waehlen"); return; }
+  if (!flashBuf) { flashReply(false, "keine Datei empfangen (zu wenig Speicher?)"); return; }
+  if (flashOverflow) { freeFlashBuf(); flashReply(false, "Datei zu gross (max. 64 KB)"); return; }
+  swd_io_t io = swdIo((int)board);
+  if (!flash_job_start(&fjob, &io, flashBuf, flashLen)) { freeFlashBuf(); flashReply(false, fjob.msg); return; }
+  swdPinsOn((int)board);
+  flashBoard = (int)board;
+  flashActive = true;
+  Serial.printf("Flashen Platine #%ld gestartet, %lu Bytes\n", board, (unsigned long)flashLen);
+  flashReply(true, "Flashen gestartet");
+}
+
+static void handleFlashProbe()
+{
+  long board = server.hasArg("board") ? server.arg("board").toInt() : -1;
+  const char *why = flashBlocked();
+  if (why) { flashReply(false, why); return; }
+  if (board != 0 && board != 1) { flashReply(false, "Platine 0 oder 1 waehlen"); return; }
+  flash_job_t t;
+  swd_io_t io = swdIo((int)board);
+  swdPinsOn((int)board);
+  bool ok = flash_probe(&t, &io);
+  swdPinsOff((int)board);
+  flashReply(ok, t.msg);
+}
+
+// ein Stueck Flash-Arbeit pro Durchlauf; true = Flashen aktiv (Motoren bekommen 0)
+static bool flashService()
+{
+  if (!flashActive) return false;
+  if (!flash_job_step(&fjob)) {
+    swdPinsOff(flashBoard);
+    freeFlashBuf();
+    flashActive = false;
+    Serial.printf("Flashen Platine #%d: %s\n", flashBoard, fjob.msg);
+  }
+  return true;
+}
+
 static void handleStatus()
 {
   uint32_t now = millis();
-  const char *mode = calibMode ? "KALIBRIEREN" : (st.mode == TH_FAULT ? "FEHLER" : (!armed ? "GESPERRT" : (st.mode == TH_RUN ? "BEREIT" : "GAS LOSLASSEN")));
-  char b[1000];
+  const char *mode = flashActive ? "FLASHEN" : calibMode ? "KALIBRIEREN" : (st.mode == TH_FAULT ? "FEHLER" : (!armed ? "GESPERRT" : (st.mode == TH_RUN ? "BEREIT" : "GAS LOSLASSEN")));
+  char b[1200];
   snprintf(b, sizeof b,
            "{\"mode\":\"%s\",\"armed\":%s,\"raw\":%u,\"gear\":%u,\"rev\":%s,\"out\":%d,\"pending\":%s,\"calib\":%s,"
            "\"t0\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
            "\"t1\":{\"volt\":%.2f,\"amp\":%.2f,\"speed\":%.2f,\"odom\":%ld,\"age\":%lu},"
-           "\"wh\":{\"st\":\"%s\",\"imu\":%s,\"pitch\":%.1f,\"rate\":%.1f,\"limit\":%d},\"settings\":",
+           "\"wh\":{\"st\":\"%s\",\"imu\":%s,\"pitch\":%.1f,\"rate\":%.1f,\"limit\":%d},"
+           "\"fl\":{\"st\":\"%s\",\"active\":%s,\"pct\":%d,\"board\":%d,\"msg\":\"%s\"},\"settings\":",
            mode, armed ? "true" : "false", raw, gear + 1, rev ? "true" : "false", cmd, pendingApply ? "true" : "false", calibMode ? "true" : "false",
            tele[0].volt, tele[0].amp, tele[0].speed, (long)tele[0].odom, (unsigned long)(tele[0].ms ? now - tele[0].ms : 999999),
            tele[1].volt, tele[1].amp, tele[1].speed, (long)tele[1].odom, (unsigned long)(tele[1].ms ? now - tele[1].ms : 999999),
            wheelie_status_text(wst.status), (wst.have && wst.bad_ms == 0) ? "true" : "false",
-           wst.have ? wst.pitch : 0.0f, wst.have ? wst.rate : 0.0f, (int)wst.limit);
+           wst.have ? wst.pitch : 0.0f, wst.have ? wst.rate : 0.0f, (int)wst.limit,
+           flash_state_text(fjob.state), flashActive ? "true" : "false", flash_job_percent(&fjob), flashBoard, fjob.msg);
   sendJson(String(b) + settingsJson() + "}");
 }
 
@@ -591,6 +726,8 @@ static void setupWeb()
   server.on("/api/defaults", HTTP_POST, handleDefaults);
   server.on("/api/password", HTTP_POST, handlePassword);
   server.on("/api/level", HTTP_POST, handleLevel);
+  server.on("/api/flash", HTTP_POST, handleFlashStart, handleFlashUpload);
+  server.on("/api/flashprobe", HTTP_POST, handleFlashProbe);
   server.onNotFound([]() { server.send(404, "text/plain", "nicht gefunden"); });
   server.begin();
   Serial.printf("WLAN \"%s\" aktiv, Passwort: %s%s, Seite: http://%s\n", WIFI_SSID, apPass,
@@ -683,20 +820,26 @@ void loop()
   updateWheelAcc(now);
   out = wheelie_update(&wst, imuOk ? &imu : NULL, out, out == 0 && speedAbs <= cfg.shift_speed_max, wheelAccG, dt);
 
-  // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
-  if (armed && (calibMode || st.mode == TH_FAULT)) {
-    armed = false; beepStart(BEEP_REFUSE, 5); Serial.println("GESPERRT (Fehler/Kalibrieren)");
-  }
-  handleButton(now);
+  // Platine flashen: solange es laeuft, bekommen beide Motoren 0, danach ist wieder gesperrt (Taster) und die Gas-Freigabe wie nach dem Start
+  if (flashService()) {
+    out = 0; cmd = 0; armed = false;
+    throttle_init(&st, &cfg);
+  } else {
+    // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
+    if (armed && (calibMode || st.mode == TH_FAULT)) {
+      armed = false; beepStart(BEEP_REFUSE, 5); Serial.println("GESPERRT (Fehler/Kalibrieren)");
+    }
+    handleButton(now);
 
-  if (armed) {
-    cmd = out;
-  } else if (calibMode || st.mode == TH_FAULT) {
-    cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe
-  } else if (cmd != 0) {          // gesperrt: weich auf 0 mit der eingestellten Bremsrampe
-    int step = (int)(1000L * dt / max((int)S.rampDown, 100));
-    if (step < 1) step = 1;
-    cmd = (cmd > 0) ? (int16_t)max(0, cmd - step) : (int16_t)min(0, cmd + step);
+    if (armed) {
+      cmd = out;
+    } else if (calibMode || st.mode == TH_FAULT) {
+      cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe
+    } else if (cmd != 0) {          // gesperrt: weich auf 0 mit der eingestellten Bremsrampe
+      int step = (int)(1000L * dt / max((int)S.rampDown, 100));
+      if (step < 1) step = 1;
+      cmd = (cmd > 0) ? (int16_t)max(0, cmd - step) : (int16_t)min(0, cmd + step);
+    }
   }
 
   if (++sendCount >= SEND_EVERY) {
@@ -707,7 +850,7 @@ void loop()
 
   if (now - tDebug >= DEBUG_EVERY_MS) {
     tDebug = now;
-    const char *mode = calibMode ? "KALIB" : (st.mode == TH_RUN ? "RUN" : (st.mode == TH_FAULT ? "FEHLER" : "WARTE"));
+    const char *mode = flashActive ? "FLASH" : calibMode ? "KALIB" : (st.mode == TH_RUN ? "RUN" : (st.mode == TH_FAULT ? "FEHLER" : "WARTE"));
     Serial.printf("%s%s gas_adc=%u stufe=%u rueck=%d soll=%d | #0 %.1fV %.2fA v=%.2f%s | wheelie %s %.1f Grad\n",
                   armed ? "" : "GESPERRT ", mode, raw, gear + 1, rev, cmd,
                   tele[0].volt, tele[0].amp, tele[0].speed,

@@ -58,4 +58,31 @@ Mit einem USB-TTL-Adapter und der [Bridge](../tools/README.md#bridge) lässt sic
 
 Erwartet (Rad frei, 31 V): Gas ±300 dreht vor/zurück, 0,1-0,2 A; Gas ±1000 ca. 0,3-1,0 A. Die Platine meldet Spannung, Strom und Drehzahl zurück.
 
+## 2.7 Später: Updates über den ESP32 (ohne ST-Link)
+
+Sind die Platinen einmal entsperrt und geflasht, kann der ESP32 neue Firmware selbst aufspielen – über die Handy-Seite, ohne ST-Link und ohne Mac. Der ESP32 spricht dafür das SWD-Protokoll selbst ([`firmware/swdflash/`](../firmware/swdflash/)).
+
+**Einmal verdrahten.** Hat die Platine schon eine SWD-Leiste (3V3, CLK, DIO, GND), kommen CLK, DIO und GND dorthin. Sonst dünne Drähte direkt an den GD32 löten wie beim ST-Link. Möglichst kurz halten, unter ca. 30 cm:
+
+![SWD-Verkabelung](bilder/swd-verkabelung.svg)
+
+| Platine | SWD-Leiste | GD32 (U6) | ESP32 |
+|---|---|---|---|
+| #0 | DIO | Pin 34 (PA13, SWDIO) | **GPIO18** |
+| #0 | CLK | Pin 37 (PA14, SWCLK) | **GPIO19** |
+| #1 | DIO | Pin 34 (PA13, SWDIO) | **GPIO21** |
+| #1 | CLK | Pin 37 (PA14, SWCLK) | **GPIO22** |
+
+GND ist über die Platinen-Stecker schon gemeinsam (zusätzlich GND der SWD-Leiste an den ESP32). Kein 3,3 V verbinden. Optional je 100 Ω in Reihe in die Leitungen als Schutz. Solange nicht geflasht wird, sind die ESP32-Pins hochohmig und stören nicht.
+
+**Flashen:**
+
+1. Fahrzeug **aufbocken** (die Platine startet am Ende neu, der Motor kann kurz zucken), Gas los, Räder stehen.
+2. Handy-Seite → **System** → **Platinen flashen**: Platine #0 oder #1 wählen, **Verbindung testen** (zeigt "verbunden: Chip 410, 64 KB Flash").
+3. Passende Datei wählen, z. B. `hoverboard 2.1.4 single uartBus #0.bin` für #0. Steht im Dateinamen `#0`/`#1` und passt nicht zur gewählten Platine, lehnt die Seite ab.
+4. Bestätigen, **Flashen**. Löschen, Schreiben und Prüfen dauern wenige Sekunden. Während dessen bekommen beide Motoren 0.
+5. "FERTIG" → die Platine startet neu. Gas einmal loslassen, dann geht es weiter.
+
+Der ESP32 löscht nur die Seiten, die die Datei braucht, liest alles zurück und vergleicht. Bei "FEHLER" einfach nochmal flashen – die Platine bleibt per SWD erreichbar. Ist der Ausleseschutz aktiv (neue Platine), geht es nur mit ST-Link (2.4).
+
 Weiter mit [3. Verdrahtung](3-verdrahtung.md).

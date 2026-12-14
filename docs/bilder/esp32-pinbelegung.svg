@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" width="900" height="640" font-family="Helvetica, Arial, sans-serif" font-size="13" role="img" aria-labelledby="t d">
+<title id="t">ESP32 Pinbelegung</title><desc id="d">30-poliges ESP32-DevKit mit allen belegten Pins: Gasgriff, Schalter, Bus zu den Platinen, Lagesensor, SWD</desc>
+<rect width="900" height="640" fill="#ffffff"/>
+<rect x="370" y="40" width="160" height="500" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="450.0" y="60" font-size="12" fill="#57606a" text-anchor="middle" font-weight="normal">Antenne</text>
+<rect x="422.0" y="526" width="56" height="22" rx="3" fill="#d0d7de" stroke="#57606a"/>
+<text x="450.0" y="516" font-size="11" fill="#57606a" text-anchor="middle" font-weight="normal">USB</text>
+<rect x="358" y="74" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="84" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">EN</text>
+<rect x="358" y="104" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="114" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">VP (36)</text>
+<rect x="358" y="134" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="144" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">VN (39)</text>
+<rect x="358" y="164" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="174" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D34</text>
+<path d="M358,170 L330,170" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="174" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Gasgriff grün, über 10k / 10k</text>
+<rect x="358" y="194" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="204" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">D35</text>
+<rect x="358" y="224" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="234" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D32</text>
+<path d="M358,230 L330,230" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="234" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Piezo-Summer (→ GND)</text>
+<rect x="358" y="254" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="264" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D33</text>
+<path d="M358,260 L330,260" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="264" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Taster Fahrfreigabe (→ GND)</text>
+<rect x="358" y="284" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="294" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D25</text>
+<path d="M358,290 L330,290" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="294" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Rückwärts (blau → GND)</text>
+<rect x="358" y="314" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="324" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D26</text>
+<path d="M358,320 L330,320" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="324" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Stufe braun (→ GND)</text>
+<rect x="358" y="344" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="354" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D27</text>
+<path d="M358,350 L330,350" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="354" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Stufe weiß (→ GND)</text>
+<rect x="358" y="374" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="384" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D14</text>
+<path d="M358,380 L330,380" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="384" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">MPU-6050 SCL (optional)</text>
+<rect x="358" y="404" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="414" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">D12</text>
+<rect x="358" y="434" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="380" y="444" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D13</text>
+<path d="M358,440 L330,440" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="444" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">MPU-6050 SDA (optional)</text>
+<rect x="358" y="464" width="12" height="12" rx="2" fill="#1f2328"/>
+<text x="380" y="474" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">GND</text>
+<path d="M358,470 L330,470" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="474" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">GND: Gasgriff, Platinen, Sensor</text>
+<rect x="358" y="494" width="12" height="12" rx="2" fill="#bc4c00"/>
+<text x="380" y="504" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">VIN</text>
+<path d="M358,500 L330,500" fill="none" stroke="#bc4c00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="324" y="504" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">5 V: DC-DC, Gasgriff rot</text>
+<rect x="530" y="74" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="520" y="84" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">D23</text>
+<rect x="530" y="104" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="114" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">D22</text>
+<path d="M542,110 L570,110" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="114" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">SWD Platine #1: CLK</text>
+<rect x="530" y="134" width="12" height="12" rx="2" fill="#57606a"/>
+<text x="520" y="144" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">TX0</text>
+<path d="M542,140 L570,140" fill="none" stroke="#57606a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="144" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">USB-Seriell, frei lassen</text>
+<rect x="530" y="164" width="12" height="12" rx="2" fill="#57606a"/>
+<text x="520" y="174" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">RX0</text>
+<path d="M542,170 L570,170" fill="none" stroke="#57606a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="174" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">USB-Seriell, frei lassen</text>
+<rect x="530" y="194" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="204" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">D21</text>
+<path d="M542,200 L570,200" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="204" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">SWD Platine #1: DIO</text>
+<rect x="530" y="224" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="234" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">D19</text>
+<path d="M542,230 L570,230" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="234" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">SWD Platine #0: CLK</text>
+<rect x="530" y="254" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="264" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">D18</text>
+<path d="M542,260 L570,260" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="264" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">SWD Platine #0: DIO</text>
+<rect x="530" y="284" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="520" y="294" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">D5</text>
+<rect x="530" y="314" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="324" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">TX2 (17)</text>
+<path d="M542,320 L570,320" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="324" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Bus: an RX beider Platinen</text>
+<rect x="530" y="344" width="12" height="12" rx="2" fill="#1a7f37"/>
+<text x="520" y="354" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">RX2 (16)</text>
+<path d="M542,350 L570,350" fill="none" stroke="#1a7f37" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="354" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Bus: von TX Platine #0</text>
+<rect x="530" y="374" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="520" y="384" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">D4</text>
+<rect x="530" y="404" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="520" y="414" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">D2</text>
+<rect x="530" y="434" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="520" y="444" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">D15</text>
+<rect x="530" y="464" width="12" height="12" rx="2" fill="#1f2328"/>
+<text x="520" y="474" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">GND</text>
+<path d="M542,470 L570,470" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="474" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">GND: Platinen, SWD</text>
+<rect x="530" y="494" width="12" height="12" rx="2" fill="#bc4c00"/>
+<text x="520" y="504" font-size="12" fill="#1f2328" text-anchor="end" font-weight="bold">3V3</text>
+<path d="M542,500 L570,500" fill="none" stroke="#bc4c00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="576" y="504" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">MPU-6050 VCC</text>
+<text x="20" y="606" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">Ansicht von oben, USB-Buchse unten. Reihenfolge wie beim üblichen 30-poligen ESP32-DevKit;</text>
+<text x="20" y="622" font-size="11" fill="#57606a" text-anchor="start" font-weight="normal">bei anderen Boards zählt die Beschriftung auf der Platine. Grau = nicht belegt.</text>
+</svg>

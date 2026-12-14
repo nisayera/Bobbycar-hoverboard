@@ -4,6 +4,12 @@
 uint32_t g_ms=0; int g_mv=418; int g_pins[64]; int g_wr[64]; int g_beepEdges=0; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
 std::map<std::string,std::vector<uint8_t>> Preferences::store;
 bool g_imu_present=true; float g_imu_pitch=0, g_imu_rate=0; TwoWire Wire;
+// SWD: Platine #0 (GPIO18/19) ist der simulierte GD32, an #1 (GPIO21/22) haengt nichts
+#include "../../swdflash/swd_sim.h"
+static void pmode(int p,int m){ if(p==18) swdsim_dir(m==OUTPUT); }
+static void pwrite(int p,int v){ if(p==19) swdsim_clk(v); else if(p==18) swdsim_out(v); }
+static int  pread(int p){ if(p==18) return swdsim_in(); if(p==21) return 1; return -1; }
+void (*g_pin_mode_hook)(int,int)=pmode; void (*g_pin_write_hook)(int,int)=pwrite; int (*g_pin_read_hook)(int)=pread;
 #include "../esp32-controller.ino"
 int lastSpeed[2]={0,0}; int frames=0, bad=0;
 void decode(){auto&v=Serial2.tx; for(size_t i=0;i+8<=v.size();i+=8){ if(v[i]!='/'||v[i+1]!=0){bad++;continue;}
@@ -107,6 +113,33 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  g_mv=418; g_imu_rate=-40; for(int i=0;i<24;i++){g_imu_pitch-=1.0f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<200;i++){reply(0);run(25);}
  chk(lastSpeed[0]==0,"Gas los: 0");
  server.call(HTTP_POST,"/api/defaults"); for(int i=0;i<40;i++){reply(0);run(25);} chk(S.whMode==0 && S.whOn==0,"Werkseinstellungen: Halten aus");
+ // Platinen flashen
+ tgt_init(); g_mv=418; g_imu_present=true; for(int i=0;i<200;i++){reply(0);run(25);}
+ r=server.call(HTTP_POST,"/api/flashprobe",{{"board","0"}}); chk(r.find("\"ok\":true")!=std::string::npos && r.find("410")!=std::string::npos,"Verbindung testen #0: Chip erkannt");
+ chk(T.dhcsr==0 && T.resets==0,"Verbindung testen: Platine laeuft weiter");
+ r=server.call(HTTP_POST,"/api/flashprobe",{{"board","1"}}); chk(r.find("keine Antwort")!=std::string::npos,"Verbindung testen #1 ohne Kabel: keine Antwort");
+ std::vector<uint8_t> fw(20000); for(size_t i=0;i<fw.size();i++) fw[i]=(uint8_t)(i*7+3);
+ fw[0]=0;fw[1]=0x10;fw[2]=0;fw[3]=0x20; fw[4]=0xC1;fw[5]=0;fw[6]=0;fw[7]=0x08;
+ g_mv=2100; for(int i=0;i<160;i++){reply(300);run(25);}
+ r=server.callUpload("/api/flash",{{"board","0"}},fw); chk(r.find("Stillstand")!=std::string::npos && !flashActive && !flashBuf,"Flashen waehrend der Fahrt abgelehnt");
+ g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
+ std::vector<uint8_t> junk(5000,'x'); r=server.callUpload("/api/flash",{{"board","0"}},junk);
+ chk(r.find("keine gueltige")!=std::string::npos && !flashBuf,"falsche Datei abgelehnt, Speicher frei");
+ std::vector<uint8_t> big(70000,0); memcpy(big.data(),fw.data(),8); r=server.callUpload("/api/flash",{{"board","0"}},big);
+ chk(r.find("zu gross")!=std::string::npos && !flashBuf,"Datei > 64 KB abgelehnt");
+ r=server.callUpload("/api/flash",{{"board","0"}},fw); chk(r.find("gestartet")!=std::string::npos && flashActive,"Flashen #0 gestartet");
+ st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"mode\":\"FLASHEN\"")!=std::string::npos && st.find("\"fl\":{\"st\":")!=std::string::npos,"Status zeigt FLASHEN");
+ g_mv=2100; int maxOut=0, loops=0; while(flashActive && loops<20000){reply(0);run(5);loops++; maxOut=std::max(maxOut,(int)std::abs(lastSpeed[0]));}
+ chk(!flashActive && fjob.state==FJ_DONE,"Flashen fertig");
+ chk(maxOut==0,"waehrend des Flashens: Motoren 0 trotz Vollgas");
+ chk(memcmp(T.flash,fw.data(),fw.size())==0 && T.resets==1,"Firmware Byte fuer Byte auf der Platine, Platine neu gestartet");
+ st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FERTIG\",\"active\":false,\"pct\":100")!=std::string::npos,"Status: FERTIG 100 %");
+ chk(!flashBuf,"Upload-Speicher freigegeben");
+ for(int i=0;i<100;i++){reply(0);run(25);} chk(lastSpeed[0]==0,"nach dem Flashen mit gedruecktem Gas: gesperrt bis Gas los");
+ g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} chk(!armed,"nach dem Flashen: gesperrt bis Taster"); press(); g_mv=2100; for(int i=0;i<200;i++){reply(0);run(25);} chk(lastSpeed[0]>0,"Gas los, Taster, wieder Gas: faehrt wieder");
+ g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
+ r=server.callUpload("/api/flash",{{"board","1"}},fw); for(int i=0;i<200 && flashActive;i++){reply(0);run(25);}
+ st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FEHLER\"")!=std::string::npos && st.find("keine Antwort")!=std::string::npos,"Flashen #1 ohne Kabel: FEHLER keine Antwort");
  chk(bad==0&&frames>100,"alle Frames gueltig (CRC)");
  std::string page=server.call(HTTP_GET,"/"); f=fopen("/tmp/page.html","w");fputs(page.c_str(),f);fclose(f);
  printf("Frames %d, Fehler %d\n%s\n",frames,bad,fails?"FEHLGESCHLAGEN":"ALLE TESTS BESTANDEN"); return fails;}

@@ -19,7 +19,7 @@ python3 cad/esp32_gehaeuse.py cad/modelle
 
 - ESP32-DevKit 52 × 29 mm (vier Löcher 2 mm vom Rand), Regler 43,5 × 21 mm (zwei Löcher diagonal). Außenmaß ca. 105 × 71 × 26 mm (+ 4 mm Deckel).
 - Ausschnitt für USB-C in der linken Wand. Daneben ein **U-förmiger Kabelschlitz** (14 mm tief, nach oben offen): die Kabel werden von oben eingelegt, der Deckel schließt ihn.
-- **Masse-Punkt** und **5-V-Punkt**: zwei Schraubsockel rechts im Gehäuse, 36 mm auseinander, damit sich nichts berührt. Die Kabel bekommen kleine Ringösen, die übereinander mit einer M3-Schraube direkt in den Sockel geschraubt werden. Masse: M3 × 20 (bis ca. 10 Ringösen). 5 V: M3 × 15 (bis ca. 5 Ringösen).
+- **Masse-Schraube** und **5-Volt-Schraube**: zwei Schraubsockel rechts im Gehäuse, 36 mm auseinander, damit sich nichts berührt. Die Kabel bekommen kleine Ringösen, die übereinander mit einer M3-Schraube direkt in den Sockel geschraubt werden. Masse: M3 × 20 (bis ca. 10 Ringösen). 5 V: M3 × 15 (bis ca. 5 Ringösen).
 - Deckel mit sechs Schrauben M3 × 16, Lüftungsschlitze über dem Regler.
 
 ## Stecker
