@@ -44,7 +44,10 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  chk(before==1000 && lastSpeed[0]==1000 && pendingApply,"Einstellung waehrend der Fahrt: noch nicht uebernommen");
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} chk(!pendingApply && cfg.gear_permille[2]==400,"im Stillstand uebernommen");
  g_mv=2100; for(int i=0;i<160;i++){reply(0);run(25);} chk(lastSpeed[0]==400,"Stufe 3 jetzt 400");
- server.call(HTTP_POST,"/api/settings",{{"gear3","99999"},{"deadzone","-5"}}); chk(S.gear[2]==1000 && S.deadzone==0,"unsinnige Werte werden begrenzt");
+ server.call(HTTP_POST,"/api/settings",{{"gear3","99999"},{"deadzone","-5"},{"whTarget","900"},{"whKp","5000"},{"rampUp","0"}});
+ chk(S.gear[2]==65535 && S.deadzone==0 && S.whTarget==900 && S.whKp==5000 && S.rampUp==0,"keine Wertegrenzen: nur der Typbereich (uint16) gilt");
+ server.call(HTTP_POST,"/api/settings",{{"deadzone","5000"}}); chk(S.deadzone==999,"Totzone nur gegen Division durch null begrenzt");
+ server.call(HTTP_POST,"/api/settings",{{"gear3","1000"},{"deadzone","0"},{"whTarget","150"},{"whKp","60"},{"rampUp","1500"}}); chk(S.gear[2]==1000 && S.deadzone==0,"Werte wieder zurueck (fuer die weiteren Tests)");
  // Taster aus waehrend der Fahrt: weich auslaufen, danach Einrasten verhindern
  g_mv=2100; for(int i=0;i<120;i++){reply(300);run(25);} chk(lastSpeed[0]>0,"Fahrt vor Taster-Aus");
  e0=g_beepEdges; g_pins[PIN_BUTTON]=LOW; run(62); g_pins[PIN_BUTTON]=HIGH; run(100); chk(!armed && lastSpeed[0]>=0 && lastSpeed[0]<400,"Taster aus: Motoren laufen aus");
@@ -102,7 +105,7 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  server.call(HTTP_POST,"/api/defaults"); g_imu_pitch=3; g_imu_rate=0; g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
  server.call(HTTP_POST,"/api/settings",{{"whAxis","0"}}); for(int i=0;i<200;i++){reply(0);run(25);} server.call(HTTP_POST,"/api/level");
  server.call(HTTP_POST,"/api/settings",{{"whOn","1"},{"whAxis","0"},{"whMode","1"},{"whTarget","200"},{"whKp","9999"}}); for(int i=0;i<40;i++){reply(0);run(25);}
- chk(S.whMode==1 && S.whTarget==200 && S.whKp==300 && wcfg.mode==WH_MODE_HOLD && wcfg.target_deg==20.0f,"Modus Halten eingestellt (Werte begrenzt)");
+ chk(S.whMode==1 && S.whTarget==200 && S.whKp==9999 && wcfg.mode==WH_MODE_HOLD && wcfg.target_deg==20.0f,"Modus Halten eingestellt (P 9999 unveraendert uebernommen)");
  server.call(HTTP_POST,"/api/settings",{{"whKp","60"}}); for(int i=0;i<40;i++){reply(0);run(25);}
  g_mv=2100; for(int i=0;i<160;i++){reply(300);run(25);} chk(lastSpeed[0]==1000,"Halten, Front unten: volle Leistung (Fahrer zieht hoch)");
  g_imu_rate=60; for(int i=0;i<10;i++){g_imu_pitch+=1.5f;reply(300);run(25);} g_imu_rate=0; for(int i=0;i<4;i++){reply(300);run(25);}

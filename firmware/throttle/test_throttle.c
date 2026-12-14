@@ -133,6 +133,20 @@ int main(void)
     run(FULL, false, 0, 0, 3000);
     CHECK(last == 500, "Stufe runter: landet bei 500");
 
+    /* Stufe weit ueber 1000 (frei einstellbar): Ausgabe bleibt in int16, kein Vorzeichen-Ueberlauf */
+    started();
+    cfg.gear_permille[2] = 60000; cfg.ramp_up_ms = 0;
+    run(FULL, false, 2, 0, 1000);
+    CHECK(last == 32767, "Stufe 60000: Ausgabe 32767 statt Ueberlauf ins Negative");
+    started();
+    cfg.gear_permille[2] = 3000;
+    run(FULL, false, 2, 0, 6000);
+    CHECK(last == 3000, "Stufe 3000 (ueber 1000) wird unveraendert ausgegeben");
+    started();
+    cfg.ramp_up_ms = 0; cfg.ramp_down_ms = 0;
+    run(FULL, false, 2, 0, 1000);
+    CHECK(last == 1000, "Rampe 0 = sofort volle Leistung");
+
     printf("\n%s (%d Fehler)\n", fails ? "FEHLGESCHLAGEN" : "ALLE TESTS BESTANDEN", fails);
     return fails ? 1 : 0;
 }

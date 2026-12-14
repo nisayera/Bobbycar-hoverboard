@@ -50,6 +50,7 @@ header h1{font-size:22px;margin:0;letter-spacing:-.02em;flex:1}
 .sl .t{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
 .sl .t b{font-variant-numeric:tabular-nums;color:var(--acc)}
 .sl .h{color:var(--mut);font-size:12px;margin-top:2px}
+input.num{width:100%;margin:6px 0 0;padding:8px 10px;background:#0d1117;color:inherit;border:1px solid #2a313c;border-radius:8px;font:inherit}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:4px 0 0}
 input[type=range]::-webkit-slider-runnable-track{height:6px;background:#2a313c;border-radius:3px}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
@@ -134,6 +135,7 @@ nav a.on{color:var(--acc);background:#13202b}
   </div>
  </div>
  <div class="card"><h2>Leistung</h2>
+  <div class="h" style="margin-bottom:6px">Das Zahlenfeld unter jedem Regler nimmt jeden Wert, der Regler ist nur eine Hilfe. Es gibt keine Grenzen und keine Sicherheitsprüfung für diese Werte: 1000 = 100 % des Platinen-Befehls, mehr wird unverändert an die Platinen geschickt.</div>
   <div class="sl"><div class="t">Stufe 1 <span class="h">(braun)</span><b id="gear1v"></b></div><input type="range" id="gear1" min="50" max="1000" step="10"></div>
   <div class="sl"><div class="t">Stufe 2 <span class="h">(Mitte)</span><b id="gear2v"></b></div><input type="range" id="gear2" min="50" max="1000" step="10"></div>
   <div class="sl"><div class="t">Stufe 3 <span class="h">(weiß)</span><b id="gear3v"></b></div><input type="range" id="gear3" min="50" max="1000" step="10"></div>
@@ -251,15 +253,20 @@ function paintMd(){document.querySelectorAll('.axes button[data-md]').forEach(b=
  $('mdh').textContent=h?'Front mit Gas hochziehen, der ESP32 hält sie auf dem Zielwinkel. Dein Gas bleibt die Obergrenze: loslassen = Front kommt runter. Über Ziel + 8° greift der Überschlag-Schutz.':'Hebt die Front ab, wird Leistung weggenommen, bis sie wieder unten ist.';}
 document.querySelectorAll('.axes button[data-md]').forEach(b=>b.addEventListener('click',()=>{whMode=+b.dataset.md;paintMd();setDirty(true);}));
 function setDirty(d){dirty=d;$('savebar').classList.toggle('on',d);}
-F.forEach(id=>$(id).addEventListener('input',()=>{$(id+'v').textContent=fmt(id,+$(id).value);setDirty(true);}));
+// Zahlenfeld unter jedem Regler: nimmt jeden Wert, der Regler ist nur eine Hilfe (sein Bereich begrenzt nichts)
+function val(id){return $(id+'n').value;}
+function setVal(id,v){$(id+'n').value=v;$(id).value=v;$(id+'v').textContent=fmt(id,+v);}
+F.forEach(id=>{const n=document.createElement('input');n.type='number';n.id=id+'n';n.className='num';n.step='any';n.inputMode='decimal';$(id).insertAdjacentElement('afterend',n);
+ $(id).addEventListener('input',()=>{n.value=$(id).value;$(id+'v').textContent=fmt(id,+n.value);setDirty(true);});
+ n.addEventListener('input',()=>{if(n.value===''||isNaN(+n.value))return;$(id).value=n.value;$(id+'v').textContent=fmt(id,+n.value);setDirty(true);});});
 ['invLeft','invRight','whOn'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
 document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x==a));
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id=='t-'+a.dataset.t));window.scrollTo(0,0);}));
 function post(path,data){return fetch(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data||{})}).then(r=>r.json());}
-function fill(s){F.forEach(id=>{if(s[id]===undefined)return;$(id).value=s[id];$(id+'v').textContent=fmt(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;
+function fill(s){F.forEach(id=>{if(s[id]===undefined)return;setVal(id,s[id]);});$('invLeft').checked=!!s.invLeft;$('invRight').checked=!!s.invRight;
  $('whOn').checked=!!s.whOn;whAxis=s.whAxis||0;paintAx();whMode=s.whMode||0;paintMd();}
-function preset(g1,g2,g3,r,up,dn){[['gear1',g1],['gear2',g2],['gear3',g3],['reverse',r],['rampUp',up],['rampDown',dn]].forEach(([id,v])=>{$(id).value=v;$(id+'v').textContent=fmt(id,v);});setDirty(true);toast('Profil gewählt – jetzt speichern');}
+function preset(g1,g2,g3,r,up,dn){[['gear1',g1],['gear2',g2],['gear3',g3],['reverse',r],['rampUp',up],['rampDown',dn]].forEach(([id,v])=>setVal(id,v));setDirty(true);toast('Profil gewählt – jetzt speichern');}
 function fresh(t){return t.age<1000;}
 async function poll(){
  try{const d=await (await fetch('/api/status',{cache:'no-store'})).json();state=d;lastOk=Date.now();
@@ -300,7 +307,7 @@ async function poll(){
  }catch(e){if(Date.now()-lastOk>1500){$('mode').textContent='KEINE VERBINDUNG';$('mode').style.color='var(--bad)';$('dot').style.background='var(--bad)';}}
 }
 setInterval(poll,400);poll();
-async function save(){const d={};F.forEach(id=>d[id]=$(id).value);d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;d.whMode=whMode;
+async function save(){const d={};F.forEach(id=>{const v=val(id);if(v!==''&&!isNaN(+v))d[id]=v;});d.invLeft=$('invLeft').checked?1:0;d.invRight=$('invRight').checked?1:0;d.whOn=$('whOn').checked?1:0;d.whAxis=whAxis;d.whMode=whMode;
  try{const r=await post('/api/settings',d);setDirty(false);toast(r.msg||'gespeichert');}catch(e){toast('Speichern fehlgeschlagen',1);}}
 async function calib(w){try{const r=await post('/api/calib',{what:w});if(r.msg)toast(r.msg,!r.ok);}catch(e){toast('keine Verbindung',1);}}
 async function level(){try{const r=await post('/api/level');toast(r.msg||'',!r.ok);}catch(e){toast('keine Verbindung',1);}}

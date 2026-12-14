@@ -151,6 +151,7 @@ int16_t throttle_update(throttle_state_t *s, uint16_t adc_raw, bool reverse_sw,
 
     {
         int32_t out = s->out_fp / 1000;
+        if (out > 32767) out = 32767;   /* Typ-Grenze: sonst wuerde die Richtung kippen; frei waehlbare Stufen duerfen darueber hinausgehen */
         return (int16_t)(s->dir_rev ? -out : out);
     }
 }
