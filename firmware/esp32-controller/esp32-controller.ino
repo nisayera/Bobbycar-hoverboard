@@ -410,6 +410,23 @@ static void buzzerInit()
   buzzerSet(false);
 }
 
+// Summer-Selbsttest: erst Rechteck 2700 Hz (passiver Piezo), dann Gleichspannung (aktiver Summer mit eigenem Oszillator).
+// Hoert man nur den ersten Ton: passiver Piezo, nur den zweiten: aktiver Summer.
+static void buzzerSelfTest()
+{
+  buzzerSet(true);  delay(350);
+  buzzerSet(false); delay(250);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcDetach(PIN_BUZZER);
+#else
+  ledcDetachPin(PIN_BUZZER);
+#endif
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, HIGH); delay(350);
+  digitalWrite(PIN_BUZZER, LOW);
+  buzzerInit();
+}
+
 static const uint16_t BEEP_ARM[]    = {120, 90, 120};            // an, aus, an: Doppelton = scharf
 static const uint16_t BEEP_DISARM[] = {450};                     // ein langer Ton = gesperrt
 static const uint16_t BEEP_REFUSE[] = {60, 60, 60, 60, 60};      // dreimal kurz = abgelehnt/Fehler
@@ -720,6 +737,10 @@ static void setupWeb()
   WiFi.mode(WIFI_AP);
   WiFi.softAP(WIFI_SSID, apPass);
   server.on("/", HTTP_GET, []() { server.send_P(200, "text/html; charset=utf-8", WEBPAGE); });
+  server.on("/api/beeptest", HTTP_GET, []() {
+    if (armed || cmd != 0 || flashActive) { server.send(409, "text/plain", "nur im gesperrten Zustand"); return; }
+    buzzerSelfTest(); server.send(200, "text/plain", "Summer-Test: 1. Ton Rechteck, 2. Ton Gleichspannung");
+  });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/settings", HTTP_POST, handleSettings);
   server.on("/api/calib", HTTP_POST, handleCalib);
@@ -753,6 +774,9 @@ void setup()
   pinMode(PIN_GEAR_HIGH, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   buzzerInit();
+#ifndef NO_BOOT_BEEP
+  buzzerSelfTest();   // beim Einschalten: zwei Toene (Rechteck, dann Gleichspannung)
+#endif
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_THROTTLE, ADC_11db);   // Messbereich bis ca. 3,1 V
   loadSettings();

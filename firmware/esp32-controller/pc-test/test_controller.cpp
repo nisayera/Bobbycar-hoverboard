@@ -1,4 +1,5 @@
 // PC-Test fuer esp32-controller.ino (Gas-Logik, uartBus-Frames, Rueckmeldung, Einstellseite)
+#define NO_BOOT_BEEP 1
 #include "Arduino.h"
 #include "Wire.h"
 uint32_t g_ms=0; int g_mv=418; int g_pins[64]; int g_wr[64]; int g_beepEdges=0; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
