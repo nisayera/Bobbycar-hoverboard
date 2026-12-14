@@ -35,6 +35,6 @@ Vier Steckverbinder (JST-XH-Art) mit unterschiedlicher Polzahl, damit nichts ver
 
 Am Gasgriff-Kabel werden schwarz, gelb und violett vorher zu einer Masseleitung zusammengeführt. Der Spannungsteiler (2 × 10 kΩ) sitzt auf der ESP-Seite des Steckers. Ein vollständiger Belegungsplan zum Anschauen: [referenz/esp32-belegung.html](referenz/esp32-belegung.html).
 
-## Fahrfreigabe
+## Fahrfreigabe (Scharfschalter)
 
-Ein Taster an GPIO33 gibt die Motoren frei: einmal drücken = scharf (Doppelton), nochmal = gesperrt (ein langer Ton). Nach jedem Start ist gesperrt. Scharf wird nur bei losgelassenem Gas und ohne Fehler. Gaskabel ab oder Fehler sperrt sofort. Der Ton kommt von einem Piezo an GPIO32 (zum Beispiel der von der Motorplatine abgelötete). Das ist **kein Not-Aus**: dafür bleibt ein Hauptschalter in der Akkuleitung.
+Ein Taster (der Scharfschalter) an GPIO33 gibt die Motoren frei: einmal drücken = scharf (Doppelton), nochmal = gesperrt (ein langer Ton). Nach jedem Start ist gesperrt. Scharf wird nur bei losgelassenem Gas und ohne Fehler. Gaskabel ab oder Fehler sperrt sofort. Der Ton kommt von einem Piezo an GPIO32 (zum Beispiel der von der Motorplatine abgelötete). Das ist **kein Not-Aus**: dafür bleibt ein Hauptschalter in der Akkuleitung.
