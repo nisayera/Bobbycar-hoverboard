@@ -51,6 +51,7 @@ typedef struct {
     uint16_t idle;          /* gelernter Leerlaufwert    */
     uint32_t ok_ms;         /* Zeit, die das Gas gueltig im Leerlauf war */
     int32_t  out_fp;        /* aktueller Betrag in Promille * 1000       */
+    int32_t  target_fp;     /* Wunsch des Gases vor der Rampe (0 = losgelassen), Promille * 1000 */
     bool     dir_rev;       /* aktuell wirksame Richtung */
     bool     rev_cand, rev_stable;
     uint8_t  gear_cand, gear_stable;

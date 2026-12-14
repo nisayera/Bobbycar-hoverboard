@@ -38,6 +38,14 @@ Strom bei freien Rädern: ca. 0,1-1 A. Deutlich mehr deutet auf falsche Hall-/Ph
 - Erste Fahrten in Stufe 1 auf freier Fläche.
 - Hebt die Front beim Anfahren ab: Rampe "Anfahren" verlängern oder die [Wheelie-Kontrolle](6-wheelie-kontrolle.md) einbauen.
 
+## Bremsverhalten: Freilauf statt Rückspeisung
+
+Beim Loslassen des Gases und im gesperrten Zustand sendet der ESP32 Sollwert 0 **mit gesetztem Disable-Bit**. Die Platinen schalten damit ab (Freilauf), statt die Motoren mit Sollwert 0 oder einer Rampe nach unten aktiv zu bremsen. Aktives Bremsen kann Energie in den Akku zurückspeisen, und das mögen die Einhell-Akkus nicht. Es gibt dadurch **keine elektrische Bremse**: das Fahrzeug rollt aus und steht an einer Steigung nicht von selbst.
+
+- Umschalten: `COAST_ON_RELEASE` oben in `esp32-controller.ino` (1 = Freilauf, 0 = altes Verhalten mit Bremsrampe).
+- Nicht erfasst: Teilweises Zurücknehmen des Gases senkt den Sollwert und kann noch bremsen. Die Wheelie-Kontrolle bremst im Modus Verhindern und Halten bewusst aktiv, wenn sie eingreift. Bergab über der Leerlaufdrehzahl kann der Akku immer noch laden.
+- Nicht geprüft am Fahrzeug: ob die Platinenfirmware beim Disable-Bit sofort abschaltet oder erst nach etwa einer Sekunde ausläuft. Prüfung: Räder in der Luft, Gas geben, loslassen und auf der Handy-Seite die Spannung `#0`/`#1` beobachten. Steigt sie beim Loslassen über den Ruhewert, speist das Fahrzeug zurück.
+
 ## Fehlersuche
 
 | Symptom | Ursache / Abhilfe |
