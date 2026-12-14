@@ -89,6 +89,12 @@ struct Note { uint16_t hz; uint16_t ms; };   // hz 0 = Pause
 #define SEND_EVERY        2       // 25 Hz pro Platine
 #define DEBUG_EVERY_MS    500
 #define WSTATE_NORMAL     32
+#define WSTATE_DISABLE    64   // Platine gibt die Motoren frei (Freilauf), siehe COAST_ON_RELEASE
+
+// Freilauf statt Bremsen: Gas losgelassen oder gesperrt -> Sollwert sofort 0 und die Platinen bekommen das Disable-Bit.
+// Es gibt dann keine Bremsrampe und keinen Nullsollwert, der die Motoren aktiv bremst (Rueckspeisung in den Akku).
+// 0 = altes Verhalten (Rampe nach unten, Sollwert 0 haelt die Motoren).
+#define COAST_ON_RELEASE  1
 #define WIFI_SSID         "Bobbycar"
 #define SETTINGS_VERSION  3
 
@@ -818,6 +824,9 @@ void loop()
     throttle_init(&st, &cfg);       // nach dem Kalibrieren wieder normal mit Leerlauf-Freigabe starten
   } else {
     out = throttle_update(&st, raw, rev, gear, speedAbs, dt);   // -1000..1000
+    if (COAST_ON_RELEASE && st.mode == TH_RUN && st.target_fp == 0) {
+      st.out_fp = 0; out = 0;       // Gas losgelassen: keine Rampe nach unten, sofort Freilauf; Anfahren startet wieder bei 0
+    }
   }
 
   // Wheelie-Kontrolle: Sensor lesen (bei Ausfall alle 1 s neu suchen) und Sollwert begrenzen
@@ -847,6 +856,8 @@ void loop()
       cmd = out;
     } else if (calibMode || st.mode == TH_FAULT) {
       cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe
+    } else if (cmd != 0 && COAST_ON_RELEASE) {
+      cmd = 0;                      // gesperrt: sofort Freilauf, keine Bremsrampe
     } else if (cmd != 0) {          // gesperrt: weich auf 0 mit der eingestellten Bremsrampe
       int step = (int)(1000L * dt / max((int)S.rampDown, 1));
       if (step < 1) step = 1;
@@ -856,8 +867,9 @@ void loop()
 
   if (++sendCount >= SEND_EVERY) {
     sendCount = 0;
-    sendSpeed(SLAVE_LEFT,  S.invLeft  ? -cmd : cmd, WSTATE_NORMAL);
-    sendSpeed(SLAVE_RIGHT, S.invRight ? -cmd : cmd, WSTATE_NORMAL);
+    uint8_t ws = WSTATE_NORMAL | ((COAST_ON_RELEASE && cmd == 0) ? WSTATE_DISABLE : 0);
+    sendSpeed(SLAVE_LEFT,  S.invLeft  ? -cmd : cmd, ws);
+    sendSpeed(SLAVE_RIGHT, S.invRight ? -cmd : cmd, ws);
   }
 
   if (now - tDebug >= DEBUG_EVERY_MS) {

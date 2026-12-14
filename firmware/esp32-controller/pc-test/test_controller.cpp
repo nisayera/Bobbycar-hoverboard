@@ -11,9 +11,9 @@ static void pwrite(int p,int v){ if(p==19) swdsim_clk(v); else if(p==18) swdsim_
 static int  pread(int p){ if(p==18) return swdsim_in(); if(p==21) return 1; return -1; }
 void (*g_pin_mode_hook)(int,int)=pmode; void (*g_pin_write_hook)(int,int)=pwrite; int (*g_pin_read_hook)(int)=pread;
 #include "../esp32-controller.ino"
-int lastSpeed[2]={0,0}; int frames=0, bad=0;
+int lastSpeed[2]={0,0}; int lastState[2]={0,0}; int frames=0, bad=0;
 void decode(){auto&v=Serial2.tx; for(size_t i=0;i+8<=v.size();i+=8){ if(v[i]!='/'||v[i+1]!=0){bad++;continue;}
-  uint16_t c=v[i+6]|(v[i+7]<<8); if(c!=crc16(&v[i],6)){bad++;continue;} int sl=v[i+2]; int16_t s=v[i+3]|(v[i+4]<<8); lastSpeed[sl]=s; frames++;} v.clear();}
+  uint16_t c=v[i+6]|(v[i+7]<<8); if(c!=crc16(&v[i],6)){bad++;continue;} int sl=v[i+2]; int16_t s=v[i+3]|(v[i+4]<<8); lastSpeed[sl]=s; lastState[sl]=v[i+5]; frames++;} v.clear();}
 void run(int ms){for(int t=0;t<ms;t++){g_ms++; loop(); decode();}}
 void press(){server.call(HTTP_POST,"/api/arm"); run(200);}   // Fahrfreigabe umschalten (Handy-Seite)
 void reply(int16_t spd){uint8_t f[15]={0xCD,0xAB,0,(uint8_t)spd,(uint8_t)(spd>>8),0x1C,0x0C,10,0,1,0,0,0};uint16_t c=crc16(f,13);f[13]=c;f[14]=c>>8;for(auto b:f)Serial2.rx.push_back(b);}
@@ -55,6 +55,13 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  e0=g_beepEdges; press(); run(400); chk(!armed && g_beepEdges-e0==3,"Freigabe mit Gas gedrueckt: abgelehnt, 3 Toene");
  { std::string ra=server.call(HTTP_POST,"/api/arm",{{"on","1"}}); chk(ra.find("\"ok\":false")!=std::string::npos && ra.find("abgelehnt")!=std::string::npos && !armed,"Scharf schalten mit Gas: API meldet abgelehnt"); }
  g_mv=418; run(1500); press(); chk(armed,"im Leerlauf wieder scharf");
+ // Freilauf statt Bremsen (keine Rueckspeisung): Gas los oder gesperrt -> sofort 0 + Disable-Bit
+ g_mv=2100; run(3000); chk(lastSpeed[0]>0 && !(lastState[0]&64) && !(lastState[1]&64),"Fahrt: Platinen freigegeben (Disable-Bit aus)");
+ g_mv=418; run(1500); chk(lastSpeed[0]==0 && lastSpeed[1]==0 && (lastState[0]&64) && (lastState[1]&64),"Gas losgelassen: Sollwert 0 und Freilauf (Disable-Bit), kein Nullsollwert-Bremsen");
+ g_mv=2100; run(100); chk(lastSpeed[0]>0 && lastSpeed[0]<300 && !(lastState[0]&64),"Gas wieder gedrueckt: Disable-Bit weg, Anfahren beginnt bei 0 mit Rampe");
+ server.call(HTTP_POST,"/api/arm",{{"on","0"}}); run(60); chk(!armed && lastSpeed[0]==0 && (lastState[0]&64),"Sperren waehrend der Fahrt: sofort 0 und Freilauf");
+ g_mv=418; run(1500); press(); chk(armed,"wieder scharf");
+ run(100); chk((lastState[0]&64)!=0 && lastSpeed[0]==0,"scharf im Leerlauf: Freilauf bis Gas kommt");
  // Kalibrieren
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);}
  std::string r=server.call(HTTP_POST,"/api/calib",{{"what","idle"}}); chk(r.find("false")!=std::string::npos,"Kalibrieren ohne Kalibriermodus abgelehnt");

@@ -94,6 +94,7 @@ int16_t throttle_update(throttle_state_t *s, uint16_t adc_raw, bool reverse_sw,
         s->mode  = (s->mode == TH_INIT) ? TH_INIT : TH_FAULT;
         s->ok_ms = 0;
         s->out_fp = 0;
+        s->target_fp = 0;
         debounce(s, reverse_sw, gear_sw, dt_ms);
         return 0;
     }
@@ -113,6 +114,7 @@ int16_t throttle_update(throttle_state_t *s, uint16_t adc_raw, bool reverse_sw,
             s->dir_rev = s->rev_stable;   /* Schalterstellung beim Start uebernehmen */
         }
         s->out_fp = 0;
+        s->target_fp = 0;
         return 0;
     }
 
@@ -130,6 +132,7 @@ int16_t throttle_update(throttle_state_t *s, uint16_t adc_raw, bool reverse_sw,
     if (s->dir_rev && (int32_t)c->reverse_permille < limit) limit = c->reverse_permille;
 
     target_fp = pos * limit;            /* Promille * 1000 */
+    s->target_fp = target_fp;
 
     if (target_fp > s->out_fp) {
         if (c->ramp_up_ms == 0) {

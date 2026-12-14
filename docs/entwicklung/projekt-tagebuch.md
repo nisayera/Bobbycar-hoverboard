@@ -103,6 +103,12 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Gleiche Regeln wie vorher: nach Start, Fehler, Kalibrieren und Flashen gesperrt; scharf nur bei losgelassenem Gas und ohne Fehler; Sperren geht immer. Doppelton = scharf, ein langer Ton = gesperrt, dreimal kurz = abgelehnt.
 - GPIO33 ist wieder frei.
 
+## Freilauf statt Rückspeisung (14.12.)
+- Auslöser: Die Einhell-Akkus vertragen keine Rückspeisung. Beim Loslassen fuhr die Firmware eine Rampe nach unten, danach hielt Sollwert 0 die Motoren aktiv (Bremsen).
+- Quellcode der Platinenfirmware gelesen: Ein Schalter für Rekuperation existiert nicht. Das Protokoll hat das Zustandsbit Disable (64). Damit setzt die Platine `enable` zurück. Ob die Platine dann sofort oder erst nach etwa einer Sekunde ausläuft, ist am Fahrzeug nicht geprüft.
+- Änderung nur am ESP32: Gas los oder gesperrt gibt Sollwert 0 mit Disable-Bit, ohne Bremsrampe. Die Platinenfirmware blieb unverändert, denn deren Abschaltung (Timer-Ausgänge) lässt sich ohne Hardware nicht prüfen.
+- Offen: Einfluss beim Wiederanfahren (die Platine setzt ihren gefilterten Ausgang fort), Teilzurücknehmen des Gases, Wheelie-Bremsen.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
