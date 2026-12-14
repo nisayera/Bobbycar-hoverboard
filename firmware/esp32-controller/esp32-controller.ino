@@ -30,7 +30,8 @@
  *   Rueckwaerts blau      -> GPIO25,  Rueckwaerts gelb -> GND   (verbunden = rueckwaerts)
  *   Stufe braun           -> GPIO26,  Stufe weiss -> GPIO27, Stufe violett -> GND
  *                            (braun-violett = Stufe 1, offen = Stufe 2, weiss-violett = Stufe 3)
- *   Taster (Fahrfreigabe)  -> GPIO33 und GND;  Piezo-Summer -> GPIO32 und GND (optional)
+ *   Piezo-Summer -> GPIO32 und GND (optional)
+ *   Fahrfreigabe (scharf/gesperrt): kein Taster, sondern Knopf auf der Handy-Seite
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
@@ -70,7 +71,6 @@ struct Note { uint16_t hz; uint16_t ms; };   // hz 0 = Pause
 #define PIN_REVERSE       25
 #define PIN_GEAR_LOW      26
 #define PIN_GEAR_HIGH     27
-#define PIN_BUTTON        33      // Taster nach GND: Fahrfreigabe ein/aus
 #define PIN_BUZZER        32      // Piezo-Summer (passiv, von der Motorplatine, oder aktiv) nach GND; ohne Summer passiert nichts
 #define PIN_BUS_RX        16
 #define PIN_BUS_TX        17
@@ -382,7 +382,7 @@ static uint16_t raw = 0;
 static uint8_t  gear = 1;
 static bool     rev = false;
 static bool     calibMode = false;
-static bool     armed = false;     // Fahrfreigabe per Taster, nach jedem Start gesperrt
+static bool     armed = false;     // Fahrfreigabe (Handy-Seite), nach jedem Start gesperrt
 static int16_t  cmd = 0;           // tatsaechlich gesendeter Sollwert (bei gesperrt: weich auf 0)
 
 // ---------------- Summer (nicht blockierend, Toene als Folge aus Frequenz und Dauer) ----------------
@@ -430,26 +430,6 @@ static void beepTick(uint32_t now)
   beepT = now;
   if (++beepIdx >= beepLen) { buzzerTone(0); beepSeq = nullptr; return; }
   buzzerTone(beepSeq[beepIdx].hz);
-}
-
-// Taster: entprellt, reagiert beim Druecken. Scharf nur mit Gas im Leerlauf und ohne Fehler.
-static void handleButton(uint32_t now)
-{
-  static bool lastLevel = HIGH, stable = HIGH;
-  static uint32_t tChange = 0, tAct = 0;
-  bool lvl = digitalRead(PIN_BUTTON);
-  if (lvl != lastLevel) { lastLevel = lvl; tChange = now; }
-  if (now - tChange < 40 || lvl == stable) return;
-  stable = lvl;
-  if (stable != LOW || now - tAct < 300) return;
-  tAct = now;
-  if (armed) {
-    armed = false; BEEP(BEEP_DISARM); Serial.println("GESPERRT (Taster)");
-  } else if (!calibMode && st.mode == TH_RUN && out == 0) {
-    armed = true; BEEP(BEEP_ARM); Serial.println("SCHARF (Taster)");
-  } else {
-    BEEP(BEEP_REFUSE); Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
-  }
 }
 
 // ---------------- Webserver ----------------
@@ -603,6 +583,35 @@ static bool flashService()
   return true;
 }
 
+// Fahrfreigabe in Software (Handy-Seite). Scharf nur mit Gas im Leerlauf und ohne Fehler, Sperren geht immer.
+// req: 1 = scharf, 0 = gesperrt, -1 = umschalten. Rueckgabe: nullptr = ok, sonst Grund der Ablehnung.
+static const char *setArmed(int req)
+{
+  bool want = req < 0 ? !armed : (req != 0);
+  if (!want) {
+    if (armed) { armed = false; BEEP(BEEP_DISARM); Serial.println("GESPERRT (Handy-Seite)"); }
+    return nullptr;
+  }
+  if (armed) return nullptr;
+  if (!flashActive && !calibMode && st.mode == TH_RUN && out == 0) {
+    armed = true; BEEP(BEEP_ARM); Serial.println("SCHARF (Handy-Seite)");
+    return nullptr;
+  }
+  BEEP(BEEP_REFUSE);
+  Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
+  return "abgelehnt: Gas loslassen, Fehler beheben, nicht waehrend Kalibrieren oder Flashen";
+}
+
+static void handleArm()
+{
+  int req = server.hasArg("on") ? (int)server.arg("on").toInt() : -1;
+  const char *err = setArmed(req);
+  char b[220];
+  snprintf(b, sizeof b, "{\"ok\":%s,\"armed\":%s,\"msg\":\"%s\"}", err ? "false" : "true", armed ? "true" : "false",
+           err ? err : (armed ? "scharf" : "gesperrt"));
+  sendJson(b);
+}
+
 static void handleStatus()
 {
   uint32_t now = millis();
@@ -729,6 +738,7 @@ static void setupWeb()
   server.on("/api/defaults", HTTP_POST, handleDefaults);
   server.on("/api/password", HTTP_POST, handlePassword);
   server.on("/api/level", HTTP_POST, handleLevel);
+  server.on("/api/arm", HTTP_POST, handleArm);
   server.on("/api/flash", HTTP_POST, handleFlashStart, handleFlashUpload);
   server.on("/api/flashprobe", HTTP_POST, handleFlashProbe);
   server.onNotFound([]() { server.send(404, "text/plain", "nicht gefunden"); });
@@ -754,7 +764,6 @@ void setup()
   pinMode(PIN_REVERSE, INPUT_PULLUP);
   pinMode(PIN_GEAR_LOW, INPUT_PULLUP);
   pinMode(PIN_GEAR_HIGH, INPUT_PULLUP);
-  pinMode(PIN_BUTTON, INPUT_PULLUP);
   buzzerInit();
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_THROTTLE, ADC_11db);   // Messbereich bis ca. 3,1 V
@@ -772,7 +781,7 @@ void setup()
                 S.whOn ? "EIN" : "aus");
   setupWeb();
   BEEP(BEEP_BOOT);
-  Serial.println("esp32-controller gestartet: Motoren GESPERRT. Gas loslassen, dann Taster druecken");
+  Serial.println("esp32-controller gestartet: Motoren GESPERRT. Gas loslassen, dann auf der Handy-Seite Scharf schalten");
 }
 
 void loop()
@@ -824,16 +833,15 @@ void loop()
   updateWheelAcc(now);
   out = wheelie_update(&wst, imuOk ? &imu : NULL, out, out == 0 && speedAbs <= cfg.shift_speed_max, wheelAccG, dt);
 
-  // Platine flashen: solange es laeuft, bekommen beide Motoren 0, danach ist wieder gesperrt (Taster) und die Gas-Freigabe wie nach dem Start
+  // Platine flashen: solange es laeuft, bekommen beide Motoren 0, danach ist wieder gesperrt (Handy-Seite) und die Gas-Freigabe wie nach dem Start
   if (flashService()) {
     out = 0; cmd = 0; armed = false;
     throttle_init(&st, &cfg);
   } else {
-    // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
+    // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben auf der Handy-Seite
     if (armed && (calibMode || st.mode == TH_FAULT)) {
       armed = false; BEEP(BEEP_REFUSE); Serial.println("GESPERRT (Fehler/Kalibrieren)");
     }
-    handleButton(now);
 
     if (armed) {
       cmd = out;

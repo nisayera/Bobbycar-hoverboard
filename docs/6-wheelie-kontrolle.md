@@ -70,7 +70,7 @@ Am PC ausprobieren: Im [Simulator](../tools/README.md#esp32-simulator) "Physik a
 | SCL | **GPIO14** |
 | AD0, INT, XDA, XCL | frei lassen |
 
-GPIO21/22 bleiben für das spätere Flashen per SWD reserviert, GPIO32/33 sind für Taster und Piezo belegt, deshalb GPIO13/14. Ändern lässt sich das oben in `esp32-controller.ino` (`PIN_IMU_SDA`, `PIN_IMU_SCL`).
+GPIO21/22 bleiben für das spätere Flashen per SWD reserviert, GPIO32 ist für den Piezo belegt, deshalb liegt der Sensor an GPIO13/14. Ändern lässt sich das oben in `esp32-controller.ino` (`PIN_IMU_SDA`, `PIN_IMU_SCL`).
 
 ## Einbau
 

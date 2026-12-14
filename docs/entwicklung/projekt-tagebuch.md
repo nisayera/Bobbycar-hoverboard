@@ -84,7 +84,7 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 ## Gehäuse, Taster und Verkabelung (13./14.12.)
 - Drei Gehäuse zum Drucken (Bambu Lab A1 Mini): Motorplatine (zweimal) und ESP32 + Regler, als CadQuery-Skripte in `cad/`, Doku in `7-gehaeuse.md`. Rechnerisch gegen die Maße geprüft, noch nicht am echten Teil: Prüfschablone ausdrucken, bevor das ganze Gehäuse gedruckt wird.
 - ESP32-Gehäuse: U-förmiger Kabelschlitz nach oben offen (Deckel schließt von oben), dazu eine **Masse-Schraube** und eine **5-Volt-Schraube** (M3 direkt in den Kunststoff, Ringösen übereinander, 36 mm Abstand).
-- Fahrfreigabe: Taster an GPIO33. Nach dem Start, nach Fehler, Kalibrieren und Flashen sind die Motoren gesperrt. Scharf nur bei losgelassenem Gas. Piezo (von der Motorplatine abgelötet) an GPIO32 für die Töne. Das ist kein Not-Aus.
+- Fahrfreigabe: zuerst Taster an GPIO33 (inzwischen durch einen Knopf auf der Handy-Seite ersetzt, siehe unten). Nach dem Start, nach Fehler, Kalibrieren und Flashen sind die Motoren gesperrt. Scharf nur bei losgelassenem Gas. Piezo (von der Motorplatine abgelötet) an GPIO32 für die Töne. Das ist kein Not-Aus.
 - Pins: Der Lagesensor liegt jetzt an GPIO13 (SDA) / GPIO14 (SCL), weil GPIO32/33 für Piezo und Taster gebraucht werden und GPIO18/19, 21/22 dem SWD-Flashen gehören.
 - Stecker (JST-XH-Art, bewusst unterschiedliche Polzahl gegen Verwechseln): Gasgriff 6, Platine #0 4, Platine #1 3, Akku zum Regler 2.
 - Offen: Regler-Modul für 36-42 V ist mit LM2596 und 35-V-Kondensatoren zu knapp (am Labornetzteil bis 32 V ok, am Fahrzeug Modul mit mindestens 60 V verwenden). Platine mit 3-Pin-Kabel muss als #1 geflasht sein. Lochabstand der Motorplatine mit der Prüfschablone gegenprüfen.
@@ -97,6 +97,11 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Wunsch: keine Vorgabe-Grenzen, auch Unsinn soll einstellbar sein. Die Handy-Seite hat unter jedem Regler ein Zahlenfeld ohne Grenzen, die Firmware klemmt nur noch den Typbereich (uint16) und schützt vor Absturz (Totzone unter 1000 wegen Division durch null, Gasweg mit Spanne).
 - Stufen über 1000 gehen unverändert an die Platinen (Ausgabe höchstens 32767, sonst würde das Vorzeichen kippen). Was die Platine mit Werten über 1000 macht, bestimmt ihre Firmware.
 - Unverändert bleiben die Sicherungen, die keine Einstellung sind: Taster-Freigabe, Gas-Fehler, 500-ms-Abschaltung der Platinen, Überschlag-Schutz.
+
+## Fahrfreigabe ohne Taster (14.12.)
+- Der Taster an GPIO33 ist nicht verbaut und aus der Firmware entfernt. Die Fahrfreigabe läuft in Software: Knopf "Scharf schalten" / "Sperren" auf der Startseite der Handy-Seite (`/api/arm`).
+- Gleiche Regeln wie vorher: nach Start, Fehler, Kalibrieren und Flashen gesperrt; scharf nur bei losgelassenem Gas und ohne Fehler; Sperren geht immer. Doppelton = scharf, ein langer Ton = gesperrt, dreimal kurz = abgelehnt.
+- GPIO33 ist wieder frei.
 
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).

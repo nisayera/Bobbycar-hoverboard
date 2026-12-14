@@ -21,10 +21,8 @@
 <text x="380" y="234" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D32</text>
 <path d="M358,230 L330,230" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
 <text x="324" y="234" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Piezo-Summer (→ GND)</text>
-<rect x="358" y="254" width="12" height="12" rx="2" fill="#0969da"/>
-<text x="380" y="264" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D33</text>
-<path d="M358,260 L330,260" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
-<text x="324" y="264" font-size="12.5" fill="#1f2328" text-anchor="end" font-weight="normal">Taster Fahrfreigabe (→ GND)</text>
+<rect x="358" y="254" width="12" height="12" rx="2" fill="#8c959f"/>
+<text x="380" y="264" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">D33</text>
 <rect x="358" y="284" width="12" height="12" rx="2" fill="#0969da"/>
 <text x="380" y="294" font-size="12" fill="#1f2328" text-anchor="start" font-weight="bold">D25</text>
 <path d="M358,290 L330,290" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round"/>
