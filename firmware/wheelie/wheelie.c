@@ -198,6 +198,7 @@ int16_t wheelie_update(wheelie_state_t *s, const wheelie_imu_t *imu, int16_t cmd
     if (cmd > 0 && s->pitch >= c->start_deg) {
         float e = c->target_deg - s->pitch;            /* + = Front zu tief -> mehr Leistung */
         float lo = -(float)c->brake_permille;
+        if (lo < -32767.0f) lo = -32767.0f;   /* Typ-Grenze von int16 */
         float u;
         if (!s->holding) {
             s->holding = true;

@@ -93,6 +93,11 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Summer (GPIO32) kann jetzt Melodien: Startmelodie, Flashen läuft, Flashen fertig (Fanfare), Flashen fehlgeschlagen (tief abwärts). Ein aktiver Summer behält seine feste Tonhöhe, dann zählen Länge und Pausen.
 - Flash-Webseite `docs/flash/` (ESP Web Tools): Firmware in vier Teilen (Bootloader, Partitionen, boot_app0, Programm), damit die gespeicherten Einstellungen erhalten bleiben. Dazu die Platinen-Dateien `uartBus #0/#1` (RoboDurden 2.1.4, unverändert, GPL-3.0).
 
+## Alle Werte frei einstellbar (14.12.)
+- Wunsch: keine Vorgabe-Grenzen, auch Unsinn soll einstellbar sein. Die Handy-Seite hat unter jedem Regler ein Zahlenfeld ohne Grenzen, die Firmware klemmt nur noch den Typbereich (uint16) und schützt vor Absturz (Totzone unter 1000 wegen Division durch null, Gasweg mit Spanne).
+- Stufen über 1000 gehen unverändert an die Platinen (Ausgabe höchstens 32767, sonst würde das Vorzeichen kippen). Was die Platine mit Werten über 1000 macht, bestimmt ihre Firmware.
+- Unverändert bleiben die Sicherungen, die keine Einstellung sind: Taster-Freigabe, Gas-Fehler, 500-ms-Abschaltung der Platinen, Überschlag-Schutz.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.

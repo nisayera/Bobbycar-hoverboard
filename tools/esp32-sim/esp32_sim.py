@@ -180,7 +180,7 @@ class Sim:
 
     def apply(self, restart=False):
         s = self.S
-        s["whFull"] = clamp(s["whFull"], s["whStart"] + 20, 450)
+        s["whFull"] = max(s["whFull"], s["whStart"] + 1)
         self.L.sim_apply(s["gear1"], s["gear2"], s["gear3"], s["reverse"], s["rampUp"], s["rampDown"],
                          s["deadzone"], s["idleRaw"], s["fullRaw"])
         self.wh_apply(1 if restart else 0)

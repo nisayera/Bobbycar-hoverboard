@@ -159,31 +159,22 @@ static void defaultSettings(Settings &s)
 
 static uint16_t clampU(long v, long lo, long hi) { return (uint16_t)(v < lo ? lo : (v > hi ? hi : v)); }
 
+// Keine Wertegrenzen: alles ist frei einstellbar. Begrenzt wird nur, was sonst den Sketch selbst
+// zum Absturz oder zu falscher Richtung bringen wuerde (Division durch null, Wertebereich der Typen).
 static void sanitize(Settings &s)
 {
-  for (int i = 0; i < 3; i++) s.gear[i] = clampU(s.gear[i], 50, 1000);
-  s.reverse  = clampU(s.reverse, 50, 1000);
-  s.rampUp   = clampU(s.rampUp, 200, 10000);
-  s.rampDown = clampU(s.rampDown, 100, 5000);
-  s.deadzone = clampU(s.deadzone, 0, 200);
-  s.idleRaw  = clampU(s.idleRaw, 150, 1500);
-  s.fullRaw  = clampU(s.fullRaw, s.idleRaw + 400, 3600);
+  s.deadzone = s.deadzone > 999 ? 999 : s.deadzone;           // sonst Division durch null in der Gas-Skalierung
+  s.idleRaw  = s.idleRaw > 4095 ? 4095 : s.idleRaw;           // 12-Bit-ADC
+  if (s.fullRaw <= s.idleRaw) s.fullRaw = s.idleRaw + 1;      // Gasweg muss eine Spanne haben
   s.invLeft  = s.invLeft ? 1 : 0;
   s.invRight = s.invRight ? 1 : 0;
   s.wifiPass[sizeof s.wifiPass - 1] = 0;
   s.whOn      = s.whOn ? 1 : 0;
   s.whAxis    = s.whAxis > 3 ? 0 : s.whAxis;
-  s.whStart   = clampU(s.whStart, 10, 300);
-  s.whFull    = clampU(s.whFull, s.whStart + 20, 450);
-  s.whRecover = clampU(s.whRecover, 100, 5000);
+  if (s.whFull <= s.whStart) s.whFull = s.whStart + 1;
   s.whOffset  = (int16_t)(s.whOffset < -3000 ? -3000 : (s.whOffset > 3000 ? 3000 : s.whOffset));
   s.whMode    = s.whMode ? 1 : 0;
   s.whPad     = 0;
-  s.whTarget  = clampU(s.whTarget, 50, 600);
-  s.whKp      = clampU(s.whKp, 0, 300);
-  s.whKi      = clampU(s.whKi, 0, 300);
-  s.whKd      = clampU(s.whKd, 0, 100);
-  s.whBrake   = clampU(s.whBrake, 0, 300);
 }
 
 static void loadSettings()
@@ -638,26 +629,26 @@ static void handleSettings()
 {
   Settings t = S;
   // erst als long begrenzen, damit negative/zu grosse Eingaben nicht beim Umwandeln umspringen
-  t.gear[0]  = clampU(argL("gear1", t.gear[0]), 50, 1000);
-  t.gear[1]  = clampU(argL("gear2", t.gear[1]), 50, 1000);
-  t.gear[2]  = clampU(argL("gear3", t.gear[2]), 50, 1000);
-  t.reverse  = clampU(argL("reverse", t.reverse), 50, 1000);
-  t.rampUp   = clampU(argL("rampUp", t.rampUp), 200, 10000);
-  t.rampDown = clampU(argL("rampDown", t.rampDown), 100, 5000);
-  t.deadzone = clampU(argL("deadzone", t.deadzone), 0, 200);
+  t.gear[0]  = clampU(argL("gear1", t.gear[0]), 0, 65535);
+  t.gear[1]  = clampU(argL("gear2", t.gear[1]), 0, 65535);
+  t.gear[2]  = clampU(argL("gear3", t.gear[2]), 0, 65535);
+  t.reverse  = clampU(argL("reverse", t.reverse), 0, 65535);
+  t.rampUp   = clampU(argL("rampUp", t.rampUp), 0, 65535);
+  t.rampDown = clampU(argL("rampDown", t.rampDown), 0, 65535);
+  t.deadzone = clampU(argL("deadzone", t.deadzone), 0, 65535);
   t.invLeft  = argL("invLeft", t.invLeft) ? 1 : 0;
   t.invRight = argL("invRight", t.invRight) ? 1 : 0;
   t.whOn      = argL("whOn", t.whOn) ? 1 : 0;
   t.whAxis    = (uint8_t)clampU(argL("whAxis", t.whAxis), 0, 3);
-  t.whStart   = clampU(argL("whStart", t.whStart), 10, 300);
-  t.whFull    = clampU(argL("whFull", t.whFull), 30, 450);
-  t.whRecover = clampU(argL("whRecover", t.whRecover), 100, 5000);
+  t.whStart   = clampU(argL("whStart", t.whStart), 0, 65535);
+  t.whFull    = clampU(argL("whFull", t.whFull), 0, 65535);
+  t.whRecover = clampU(argL("whRecover", t.whRecover), 0, 65535);
   t.whMode    = argL("whMode", t.whMode) ? 1 : 0;
-  t.whTarget  = clampU(argL("whTarget", t.whTarget), 50, 600);
-  t.whKp      = clampU(argL("whKp", t.whKp), 0, 300);
-  t.whKi      = clampU(argL("whKi", t.whKi), 0, 300);
-  t.whKd      = clampU(argL("whKd", t.whKd), 0, 100);
-  t.whBrake   = clampU(argL("whBrake", t.whBrake), 0, 300);
+  t.whTarget  = clampU(argL("whTarget", t.whTarget), 0, 65535);
+  t.whKp      = clampU(argL("whKp", t.whKp), 0, 65535);
+  t.whKi      = clampU(argL("whKi", t.whKi), 0, 65535);
+  t.whKd      = clampU(argL("whKd", t.whKd), 0, 65535);
+  t.whBrake   = clampU(argL("whBrake", t.whBrake), 0, 65535);
   sanitize(t);
   S = t;
   saveSettings();
@@ -849,7 +840,7 @@ void loop()
     } else if (calibMode || st.mode == TH_FAULT) {
       cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe
     } else if (cmd != 0) {          // gesperrt: weich auf 0 mit der eingestellten Bremsrampe
-      int step = (int)(1000L * dt / max((int)S.rampDown, 100));
+      int step = (int)(1000L * dt / max((int)S.rampDown, 1));
       if (step < 1) step = 1;
       cmd = (cmd > 0) ? (int16_t)max(0, cmd - step) : (int16_t)min(0, cmd + step);
     }
