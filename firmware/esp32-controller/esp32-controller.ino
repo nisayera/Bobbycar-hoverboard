@@ -30,7 +30,7 @@
  *   Rueckwaerts blau      -> GPIO25,  Rueckwaerts gelb -> GND   (verbunden = rueckwaerts)
  *   Stufe braun           -> GPIO26,  Stufe weiss -> GPIO27, Stufe violett -> GND
  *                            (braun-violett = Stufe 1, offen = Stufe 2, weiss-violett = Stufe 3)
- *   Taster (Fahrfreigabe)  -> GPIO33 und GND;  Piezo-Summer -> GPIO32 und GND (optional)
+ *   Taster (Fahrfreigabe, nur mit USE_ARM_BUTTON 1) -> GPIO33 und GND;  Piezo-Summer -> GPIO32 und GND (optional)
  *   UART zu den Platinen (4-poliger Stecker "GND TX RX 5V"):
  *     GPIO17 (TX2) -> RX von #0 UND #1,  GPIO16 (RX2) -> TX von #0 (TX von #1 frei),  GND -> GND beider
  *     5V der Platinen-Stecker nicht anschliessen.
@@ -66,7 +66,12 @@
 #define PIN_REVERSE       25
 #define PIN_GEAR_LOW      26
 #define PIN_GEAR_HIGH     27
-#define PIN_BUTTON        33      // Taster nach GND: Fahrfreigabe ein/aus
+// Fahrfreigabe per Taster (Scharfschalter)? 0 = ohne Taster: Motoren laufen, sobald das Gas im Leerlauf war.
+// 1 = mit Taster an GPIO33 gegen GND: nach dem Start gesperrt, Freigabe nur per Tastendruck.
+#ifndef USE_ARM_BUTTON
+#define USE_ARM_BUTTON    0
+#endif
+#define PIN_BUTTON        33      // nur bei USE_ARM_BUTTON 1: Taster nach GND
 #define PIN_BUZZER        32      // Piezo-Summer (passiv, von der Motorplatine, oder aktiv) nach GND; ohne Summer passiert nichts
 #define PIN_BUS_RX        16
 #define PIN_BUS_TX        17
@@ -387,7 +392,7 @@ static uint16_t raw = 0;
 static uint8_t  gear = 1;
 static bool     rev = false;
 static bool     calibMode = false;
-static bool     armed = false;     // Fahrfreigabe per Taster, nach jedem Start gesperrt
+static bool     armed = !USE_ARM_BUTTON;  // mit Taster: nach jedem Start gesperrt; ohne Taster immer true
 static int16_t  cmd = 0;           // tatsaechlich gesendeter Sollwert (bei gesperrt: weich auf 0)
 
 // ---------------- Summer (nicht blockierend, nur an/aus-Muster fuer aktiven Summer) ----------------
@@ -449,6 +454,7 @@ static void beepTick(uint32_t now)
 }
 
 // Taster: entprellt, reagiert beim Druecken. Scharf nur mit Gas im Leerlauf und ohne Fehler.
+#if USE_ARM_BUTTON
 static void handleButton(uint32_t now)
 {
   static bool lastLevel = HIGH, stable = HIGH;
@@ -467,6 +473,7 @@ static void handleButton(uint32_t now)
     beepStart(BEEP_REFUSE, 5); Serial.println("Freigabe abgelehnt: Gas loslassen / Fehler beheben");
   }
 }
+#endif
 
 // ---------------- Webserver ----------------
 static WebServer server(80);
@@ -738,7 +745,7 @@ static void setupWeb()
   WiFi.softAP(WIFI_SSID, apPass);
   server.on("/", HTTP_GET, []() { server.send_P(200, "text/html; charset=utf-8", WEBPAGE); });
   server.on("/api/beeptest", HTTP_GET, []() {
-    if (armed || cmd != 0 || flashActive) { server.send(409, "text/plain", "nur im gesperrten Zustand"); return; }
+    if ((USE_ARM_BUTTON && armed) || cmd != 0 || flashActive) { server.send(409, "text/plain", "nur im gesperrten Zustand"); return; }
     buzzerSelfTest(); server.send(200, "text/plain", "Summer-Test: 1. Ton Rechteck, 2. Ton Gleichspannung");
   });
   server.on("/api/status", HTTP_GET, handleStatus);
@@ -772,7 +779,9 @@ void setup()
   pinMode(PIN_REVERSE, INPUT_PULLUP);
   pinMode(PIN_GEAR_LOW, INPUT_PULLUP);
   pinMode(PIN_GEAR_HIGH, INPUT_PULLUP);
+#if USE_ARM_BUTTON
   pinMode(PIN_BUTTON, INPUT_PULLUP);
+#endif
   buzzerInit();
 #ifndef NO_BOOT_BEEP
   buzzerSelfTest();   // beim Einschalten: zwei Toene (Rechteck, dann Gleichspannung)
@@ -792,7 +801,11 @@ void setup()
   Serial.printf("Lagesensor MPU-6050: %s, Wheelie-Kontrolle %s\n", imuFound ? "gefunden" : "nicht gefunden",
                 S.whOn ? "EIN" : "aus");
   setupWeb();
+#if USE_ARM_BUTTON
   Serial.println("esp32-controller gestartet: Motoren GESPERRT. Gas loslassen, dann Taster druecken");
+#else
+  Serial.println("esp32-controller gestartet (ohne Taster): Gas loslassen, dann faehrt er");
+#endif
 }
 
 void loop()
@@ -846,16 +859,18 @@ void loop()
 
   // Platine flashen: solange es laeuft, bekommen beide Motoren 0, danach ist wieder gesperrt (Taster) und die Gas-Freigabe wie nach dem Start
   if (flashService()) {
-    out = 0; cmd = 0; armed = false;
+    out = 0; cmd = 0; armed = !USE_ARM_BUTTON;
     throttle_init(&st, &cfg);
   } else {
     // Fehler (Gaskabel ab o. ae.) oder Kalibrieren: sofort gesperrt, neu freigeben mit Taster
+#if USE_ARM_BUTTON
     if (armed && (calibMode || st.mode == TH_FAULT)) {
       armed = false; beepStart(BEEP_REFUSE, 5); Serial.println("GESPERRT (Fehler/Kalibrieren)");
     }
     handleButton(now);
+#endif
 
-    if (armed) {
+    if (armed && !calibMode && st.mode != TH_FAULT) {
       cmd = out;
     } else if (calibMode || st.mode == TH_FAULT) {
       cmd = 0;                      // Gaskabel ab / Fehler: sofort 0, keine Rampe

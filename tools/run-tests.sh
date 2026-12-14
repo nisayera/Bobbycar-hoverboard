@@ -40,3 +40,7 @@ cc -std=c99 -c firmware/swdflash/swd_sim.c -o "$tmp/swdsim.o"
 c++ "$tmp/m.o" "$tmp/th.o" "$tmp/wh.o" "$tmp/swd.o" "$tmp/swdsim.o" -lm -o "$tmp/test_controller"
 "$tmp/test_controller" > "$tmp/out2" || { cat "$tmp/out2"; exit 1; }
 tail -1 "$tmp/out2"
+c++ -std=c++17 -Ifirmware/esp32-controller/pc-test -c firmware/esp32-controller/pc-test/test_ohne_taster.cpp -o "$tmp/m2.o"
+c++ "$tmp/m2.o" "$tmp/th.o" "$tmp/wh.o" "$tmp/swd.o" "$tmp/swdsim.o" -lm -o "$tmp/test_ohne_taster"
+"$tmp/test_ohne_taster" > "$tmp/out2b" || { cat "$tmp/out2b"; exit 1; }
+tail -1 "$tmp/out2b"
