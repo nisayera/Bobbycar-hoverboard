@@ -15,6 +15,7 @@
 #define INPUT 0
 #define OUTPUT 1
 #define INPUT_PULLUP 2
+#define OUTPUT 1
 #define SERIAL_8N1 0
 #define ADC_11db 3
 #define PROGMEM
@@ -26,8 +27,12 @@ extern uint32_t g_ms; extern int g_mv; extern int g_pins[64];
 inline uint32_t millis(){return g_ms;}
 // Pins koennen an eine Simulation gehaengt werden (SWD-Ziel im Test)
 extern void (*g_pin_mode_hook)(int,int); extern void (*g_pin_write_hook)(int,int); extern int (*g_pin_read_hook)(int);
+#define ESP_ARDUINO_VERSION_MAJOR 3
+extern int g_wr[64]; extern int g_beepEdges;
+inline void ledcAttach(int,int,int){}
+inline void ledcWrite(int p,int v){ int h=v?HIGH:LOW; if(h==HIGH && g_wr[p]==LOW) g_beepEdges++; g_wr[p]=h; }
 inline void pinMode(int p,int m){ if(g_pin_mode_hook) g_pin_mode_hook(p,m); }
-inline void digitalWrite(int p,int v){ if(g_pin_write_hook) g_pin_write_hook(p,v); }
+inline void digitalWrite(int p,int v){ g_wr[p]=v; if(g_pin_write_hook) g_pin_write_hook(p,v); }
 inline int digitalRead(int p){ if(g_pin_read_hook){ int r=g_pin_read_hook(p); if(r>=0) return r; } return g_pins[p];}
 inline void delayMicroseconds(int){}
 inline uint32_t analogReadMilliVolts(int){return g_mv;}

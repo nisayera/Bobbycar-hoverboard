@@ -81,9 +81,18 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Nicht blockierend: eine Seite pro Durchlauf, Webserver bleibt erreichbar, Motoren bekommen 0.
 - Getestet gegen einen bitgenau simulierten GD32 (`firmware/swdflash/swd_sim.c`), auch WAIT-Antworten, Ausleseschutz, Schreibschutz, verfälschte Bytes.
 
+## Gehäuse, Taster und Verkabelung (13./14.12.)
+- Drei Gehäuse zum Drucken (Bambu Lab A1 Mini): Motorplatine (zweimal) und ESP32 + Regler, als CadQuery-Skripte in `cad/`, Doku in `7-gehaeuse.md`. Rechnerisch gegen die Maße geprüft, noch nicht am echten Teil: Prüfschablone ausdrucken, bevor das ganze Gehäuse gedruckt wird.
+- ESP32-Gehäuse: U-förmiger Kabelschlitz nach oben offen (Deckel schließt von oben), dazu eine **Masse-Schraube** und eine **5-Volt-Schraube** (M3 direkt in den Kunststoff, Ringösen übereinander, 36 mm Abstand).
+- Fahrfreigabe: Taster an GPIO33. Nach dem Start, nach Fehler, Kalibrieren und Flashen sind die Motoren gesperrt. Scharf nur bei losgelassenem Gas. Piezo (von der Motorplatine abgelötet) an GPIO32 für die Töne. Das ist kein Not-Aus.
+- Pins: Der Lagesensor liegt jetzt an GPIO13 (SDA) / GPIO14 (SCL), weil GPIO32/33 für Piezo und Taster gebraucht werden und GPIO18/19, 21/22 dem SWD-Flashen gehören.
+- Stecker (JST-XH-Art, bewusst unterschiedliche Polzahl gegen Verwechseln): Gasgriff 6, Platine #0 4, Platine #1 3, Akku zum Regler 2.
+- Offen: Regler-Modul für 36-42 V ist mit LM2596 und 35-V-Kondensatoren zu knapp (am Labornetzteil bis 32 V ok, am Fahrzeug Modul mit mindestens 60 V verwenden). Platine mit 3-Pin-Kabel muss als #1 geflasht sein. Lochabstand der Motorplatine mit der Prüfschablone gegenprüfen.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
 3. Firmware aufsetzen, Gas-Logik integrieren (`adc_idle_nom` = 518, erledigt), Schalter einbinden.
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.
 5. Mechanik: Rahmen, Lenkung, mechanische Bremse.
+6. Gehäuse drucken und prüfen (Prüfschablone zuerst), Stecker crimpen, Regler für 36-42 V tauschen.

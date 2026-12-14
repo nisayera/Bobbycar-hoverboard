@@ -13,7 +13,7 @@ flowchart LR
     AKKU --> DCDC["DC-DC 36 V → 5 V"]
     DCDC -->|5 V| ESP["ESP32"]
     GAS["Gasgriff<br/>+ Schalter"] --> ESP
-    IMU["Lagesensor MPU-6050<br/>(optional)"] -->|"I2C GPIO32/33"| ESP
+    IMU["Lagesensor MPU-6050<br/>(optional)"] -->|"I2C GPIO13/14"| ESP
     ESP -->|"GPIO17 TX → RX"| P0
     ESP -->|"GPIO17 TX → RX"| P1
     P0 -->|"TX → GPIO16 RX"| ESP
@@ -51,8 +51,10 @@ Der Griff hat drei Stecker:
 | **GPIO27** | Stufe weiß |
 | **GPIO17** (TX2) | RX von Platine #0 **und** #1 |
 | **GPIO16** (RX2) | TX von Platine **#0** (TX von #1 bleibt frei) |
-| **GPIO32** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
-| **GPIO33** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
+| **GPIO13** | SDA des Lagesensors (optional, [Wheelie-Kontrolle](6-wheelie-kontrolle.md)) |
+| **GPIO14** | SCL des Lagesensors (optional); VCC des Sensors an **3V3** |
+| **GPIO33** | Taster nach GND: Fahrfreigabe ein/aus (einmal drücken = scharf, nochmal = gesperrt) |
+| **GPIO32** | Piezo-Summer nach GND (optional): Doppelton = scharf, ein langer Ton = gesperrt, 3 kurze = abgelehnt |
 | **GPIO18 / GPIO19** | optional: SWDIO / SWCLK von Platine **#0** (GD32 Pin 34 / 37) zum Flashen über den ESP32 ([2.7](2-platinen-flashen.md#27-später-updates-über-den-esp32-ohne-st-link)) |
 | **GPIO21 / GPIO22** | optional: SWDIO / SWCLK von Platine **#1** |
 

@@ -1,7 +1,7 @@
 // PC-Test fuer esp32-controller.ino (Gas-Logik, uartBus-Frames, Rueckmeldung, Einstellseite)
 #include "Arduino.h"
 #include "Wire.h"
-uint32_t g_ms=0; int g_mv=418; int g_pins[64]; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
+uint32_t g_ms=0; int g_mv=418; int g_pins[64]; int g_wr[64]; int g_beepEdges=0; HWSerial Serial, Serial2; WiFiC WiFi; EspC ESP;
 std::map<std::string,std::vector<uint8_t>> Preferences::store;
 bool g_imu_present=true; float g_imu_pitch=0, g_imu_rate=0; TwoWire Wire;
 // SWD: Platine #0 (GPIO18/19) ist der simulierte GD32, an #1 (GPIO21/22) haengt nichts
@@ -15,17 +15,21 @@ int lastSpeed[2]={0,0}; int frames=0, bad=0;
 void decode(){auto&v=Serial2.tx; for(size_t i=0;i+8<=v.size();i+=8){ if(v[i]!='/'||v[i+1]!=0){bad++;continue;}
   uint16_t c=v[i+6]|(v[i+7]<<8); if(c!=crc16(&v[i],6)){bad++;continue;} int sl=v[i+2]; int16_t s=v[i+3]|(v[i+4]<<8); lastSpeed[sl]=s; frames++;} v.clear();}
 void run(int ms){for(int t=0;t<ms;t++){g_ms++; loop(); decode();}}
+void press(){g_pins[PIN_BUTTON]=LOW; run(100); g_pins[PIN_BUTTON]=HIGH; run(100);}
 void reply(int16_t spd){uint8_t f[15]={0xCD,0xAB,0,(uint8_t)spd,(uint8_t)(spd>>8),0x1C,0x0C,10,0,1,0,0,0};uint16_t c=crc16(f,13);f[13]=c;f[14]=c>>8;for(auto b:f)Serial2.rx.push_back(b);}
 int fails=0; void chk(bool c,const char*m){printf("%s %s\n",c?"ok:  ":"FAIL:",m); if(!c)fails++;}
 int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 Grad schief eingebaut
  Serial.quiet=true; setup();
  chk(WiFi.ssid=="Bobbycar" && WiFi.pass=="bobby-A1B2C3","WLAN Bobbycar mit Start-Passwort aus Chip-Nummer");
  g_mv=2100; run(2000); chk(lastSpeed[0]==0&&lastSpeed[1]==0,"Start mit Vollgas: gesperrt");
- g_mv=418; run(1000); g_mv=2100; run(3000); chk(lastSpeed[0]==750&&lastSpeed[1]==-750,"Stufe 2: #0=+750, #1=-750 (umgekehrt)");
+ g_mv=418; run(1000); g_mv=2100; run(3000); chk(lastSpeed[0]==0&&!armed,"ohne Taster: Motoren 0 trotz Gas, Zustand GESPERRT");
+ g_mv=418; run(1500); int e0=g_beepEdges; press(); run(400); chk(armed && g_beepEdges-e0==2,"Taster im Leerlauf: scharf, Doppelton");
+ run(1000); chk(g_beepEdges-e0==2 && g_wr[PIN_BUZZER]==LOW,"danach Summer wieder ruhig");
+ g_mv=2100; run(3000); chk(lastSpeed[0]==750&&lastSpeed[1]==-750,"Stufe 2: #0=+750, #1=-750 (umgekehrt)");
  g_pins[PIN_GEAR_HIGH]=LOW; run(2000); chk(lastSpeed[0]==1000,"Stufe 3: 1000");
  g_mv=0; run(40); chk(lastSpeed[0]==0,"Gaskabel ab: sofort 0");
  g_mv=2100; run(2000); chk(lastSpeed[0]==0,"Kabel wieder dran, Gas gedrueckt: bleibt 0");
- g_mv=418; run(1500); g_pins[PIN_REVERSE]=LOW; reply(250); run(100); g_mv=2100; for(int i=0;i<40;i++){reply(250);run(25);}
+ g_mv=418; run(1500); chk(!armed,"Gaskabel ab: Taster-Freigabe zurueckgenommen"); press(); chk(armed,"nach Fehler mit Taster wieder scharf"); g_pins[PIN_REVERSE]=LOW; reply(250); run(100); g_mv=2100; for(int i=0;i<40;i++){reply(250);run(25);}
  chk(lastSpeed[0]>=0,"Rueckwaerts bei Fahrt + Gas: keine Umkehr");
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} g_mv=2100; for(int i=0;i<160;i++){reply(0);run(25);}
  chk(lastSpeed[0]==-500&&lastSpeed[1]==500,"Stillstand + Rueckwaerts: max 50 %");
@@ -40,6 +44,12 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} chk(!pendingApply && cfg.gear_permille[2]==400,"im Stillstand uebernommen");
  g_mv=2100; for(int i=0;i<160;i++){reply(0);run(25);} chk(lastSpeed[0]==400,"Stufe 3 jetzt 400");
  server.call(HTTP_POST,"/api/settings",{{"gear3","99999"},{"deadzone","-5"}}); chk(S.gear[2]==1000 && S.deadzone==0,"unsinnige Werte werden begrenzt");
+ // Taster aus waehrend der Fahrt: weich auslaufen, danach Einrasten verhindern
+ g_mv=2100; for(int i=0;i<120;i++){reply(300);run(25);} chk(lastSpeed[0]>0,"Fahrt vor Taster-Aus");
+ e0=g_beepEdges; g_pins[PIN_BUTTON]=LOW; run(62); g_pins[PIN_BUTTON]=HIGH; run(100); chk(!armed && lastSpeed[0]>=0 && lastSpeed[0]<400,"Taster aus: Motoren laufen aus");
+ run(1500); chk(lastSpeed[0]==0 && lastSpeed[1]==0,"danach 0 trotz Gas"); chk(g_beepEdges-e0==1,"Taster aus: ein Ton");
+ e0=g_beepEdges; press(); run(400); chk(!armed && g_beepEdges-e0==3,"Taster mit Gas gedrueckt: abgelehnt, 3 Toene");
+ g_mv=418; run(1500); press(); chk(armed,"im Leerlauf wieder scharf");
  // Kalibrieren
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);}
  std::string r=server.call(HTTP_POST,"/api/calib",{{"what","idle"}}); chk(r.find("false")!=std::string::npos,"Kalibrieren ohne Kalibriermodus abgelehnt");
@@ -56,6 +66,7 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  server.call(HTTP_POST,"/api/defaults"); chk(S.gear[2]==1000 && strcmp(S.wifiPass,"DUMMY-testwert")==0,"Werkseinstellungen, Passwort bleibt");
  // Wheelie-Kontrolle
  g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);}
+ if(!armed) press();   // Fahrfreigabe per Taster (nach Kalibrieren gesperrt)
  chk(!S.whOn && wst.status==WH_OFF,"Wheelie-Kontrolle ab Werk aus");
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"wh\":{\"st\":\"AUS\",\"imu\":true")!=std::string::npos,"Status zeigt Wheelie AUS, Sensor ok");
  g_imu_pitch=3.0f; for(int i=0;i<200;i++){reply(0);run(25);}
@@ -125,7 +136,7 @@ int main(){ for(int i=0;i<64;i++)g_pins[i]=HIGH; g_imu_pitch=3.0f;  // Sensor 3 
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FERTIG\",\"active\":false,\"pct\":100")!=std::string::npos,"Status: FERTIG 100 %");
  chk(!flashBuf,"Upload-Speicher freigegeben");
  for(int i=0;i<100;i++){reply(0);run(25);} chk(lastSpeed[0]==0,"nach dem Flashen mit gedruecktem Gas: gesperrt bis Gas los");
- g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} g_mv=2100; for(int i=0;i<200;i++){reply(0);run(25);} chk(lastSpeed[0]>0,"Gas los und wieder Gas: faehrt wieder");
+ g_mv=418; for(int i=0;i<80;i++){reply(0);run(25);} chk(!armed,"nach dem Flashen: gesperrt bis Taster"); press(); g_mv=2100; for(int i=0;i<200;i++){reply(0);run(25);} chk(lastSpeed[0]>0,"Gas los, Taster, wieder Gas: faehrt wieder");
  g_mv=418; for(int i=0;i<200;i++){reply(0);run(25);}
  r=server.callUpload("/api/flash",{{"board","1"}},fw); for(int i=0;i<200 && flashActive;i++){reply(0);run(25);}
  st=server.call(HTTP_GET,"/api/status"); chk(st.find("\"st\":\"FEHLER\"")!=std::string::npos && st.find("keine Antwort")!=std::string::npos,"Flashen #1 ohne Kabel: FEHLER keine Antwort");

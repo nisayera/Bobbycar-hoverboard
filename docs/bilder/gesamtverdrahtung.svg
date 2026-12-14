@@ -32,7 +32,7 @@
 <text x="30" y="123" font-size="12" fill="#57606a">rot 5 V, schwarz GND</text>
 <rect x="20" y="195" width="220" height="85" rx="6" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
 <text x="30" y="217" font-size="14" font-weight="bold" fill="#1f2328">MPU-6050 (optional)</text>
-<text x="30" y="237" font-size="12" fill="#57606a">SDA / SCL an GPIO32 / 33</text>
+<text x="30" y="237" font-size="12" fill="#57606a">SDA / SCL an GPIO13 / 14</text>
 <text x="30" y="254" font-size="12" fill="#57606a">VCC an 3V3, GND</text>
 <rect x="330" y="30" width="300" height="250" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
 <text x="340" y="52" font-size="14" font-weight="bold" fill="#1f2328">ESP32</text>
@@ -40,8 +40,8 @@
 <text x="340" y="95" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO25  Rückwärts</text>
 <text x="340" y="120" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO26  Stufe braun</text>
 <text x="340" y="145" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO27  Stufe weiß</text>
-<text x="340" y="220" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO32  SDA</text>
-<text x="340" y="245" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO33  SCL</text>
+<text x="340" y="220" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO13  SDA</text>
+<text x="340" y="245" font-size="12" fill="#1f2328" text-anchor="start" font-weight="normal">GPIO14  SCL</text>
 <text x="620" y="70" font-size="12" fill="#1f2328" text-anchor="end" font-weight="normal">VIN</text>
 <text x="400" y="262" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="normal">RX2 / GPIO16</text>
 <text x="485" y="262" font-size="11" fill="#1f2328" text-anchor="middle" font-weight="normal">TX2 / GPIO17</text>
