@@ -32,7 +32,7 @@ Ziel: Beide Platinen bekommen RoboDurdens fertige Firmware **"hoverboard 2.1.4 s
 
 Pin-Zählung am Chip: Text aufrecht, Pin 1 unten links, gegen den Uhrzeigersinn. Obere Reihe von links: Pin 36, 35, **34**, … – linke Seite von oben: **37**, 38, … (Details: [Pin-Tabelle Abschnitt 2](referenz/pin-tabelle-iB-2018-REV1.0.md#2-orientierung-auf-der-platine-u6)). Am einfachsten dünnen Lackdraht vorsichtig an die Beinchen löten.
 
-**Stromversorgung beim Flashen:** Labornetzteil ca. 30 V, Strombegrenzung ca. 2 A, nicht unter 20 V. Damit die Platine ohne gedrückten Taster an bleibt, den Ein/Aus-Taster (J1) mit einem Jumper überbrücken. Motor-Phasenkabel abziehen oder den Motor festhalten (beim Start zuckt er kurz).
+**Stromversorgung beim Flashen:** Labornetzteil ca. 30 V, Strombegrenzung ca. 2 A, nicht unter 20 V. Damit die Platine ohne gedrückten Taster an bleibt, den Ein/Aus-Taster (J1) mit einem Jumper überbrücken (nach dem Flashen mit Original-Firmware wieder entfernen, siehe 2.8). Motor-Phasenkabel abziehen oder den Motor festhalten (beim Start zuckt er kurz).
 
 ## 2.4 Entsperren (nur falls nötig)
 
@@ -83,6 +83,16 @@ GND ist über die Platinen-Stecker schon gemeinsam (zusätzlich GND der SWD-Leis
 4. Bestätigen, **Flashen**. Löschen, Schreiben und Prüfen dauern wenige Sekunden. Während dessen bekommen beide Motoren 0.
 5. "FERTIG" → die Platine startet neu. Gas einmal loslassen, dann geht es weiter.
 
-Der ESP32 löscht nur die Seiten, die die Datei braucht, liest alles zurück und vergleicht. Bei "FEHLER" einfach nochmal flashen – die Platine bleibt per SWD erreichbar. Ist der Ausleseschutz aktiv (neue Platine), geht es nur mit ST-Link (2.4).
+Der ESP32 löscht nur die Seiten, die die Datei braucht, liest alles zurück und vergleicht. Bei "FEHLER" einfach nochmal flashen – die Platine bleibt per SWD erreichbar. Bei "SWD-Fehler (FAULT)" bei 0 % vorher die Platine ca. 10 s stromlos machen (vermutete Ursache: Der Watchdog der Platine läuft weiter, während der ESP32 sie anhält; nicht bestätigt). Ist der Ausleseschutz aktiv (neue Platine), geht es nur mit ST-Link (2.4).
+
+## 2.8 J1 dauerhaft gebrückt
+
+Die Original-Firmware wartet beim Start, bis der Taster an J1 losgelassen wird. Ist J1 dauerhaft gebrückt, antwortet die Platine zwar, gibt aber den Motor nie frei. Dafür gibt es eine angepasste Variante auf der [Flash-Seite](https://nisayera.github.io/Bobbycar-hoverboard/flash/) (`uartBus-0-j1.bin` / `uartBus-1-j1.bin`), erzeugt mit [`tools/patch-j1.py`](../tools/patch-j1.py):
+
+- wartet nicht auf das Loslassen des Tasters,
+- ignoriert den Taster im Betrieb,
+- schaltet sich nicht mehr nach 8 Minuten Inaktivität ab.
+
+⚠️ Die Platinen sind damit an, sobald der Akku angeschlossen ist. Ein **Hauptschalter** ist Pflicht.
 
 Weiter mit [3. Verdrahtung](3-verdrahtung.md).

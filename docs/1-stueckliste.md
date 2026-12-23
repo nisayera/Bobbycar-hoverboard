@@ -17,7 +17,7 @@
 | ESP32 DevKit (ESP32-WROOM, "ESP32 Dev Module") | 1 | GPIO34 muss herausgeführt sein |
 | Drehgasgriff **YFFS-3S-THROTTLE** (Hall, 5 V) mit Vor/Rück- und 3-Stufen-Schalter | 1 | andere Hall-Gasgriffe gehen auch, dann neu kalibrieren |
 | Widerstand 10 kΩ | 2 | Spannungsteiler für das Gas-Signal (5 V → 3,3 V) |
-| DC-DC-Wandler 36 V → 5 V (Eingang bis mind. 45 V) | 1 | Versorgung des ESP32 im Fahrzeug |
+| DC-DC-Wandler 36 V → 5 V (Eingang für mind. 60 V; Module mit 35-V-Kondensatoren reichen nicht) | 1 | Versorgung des ESP32 im Fahrzeug |
 | Lagesensor **MPU-6050** (Modul GY-521) | 1 | optional, für die [Wheelie-Kontrolle](6-wheelie-kontrolle.md) |
 | Kabel, Stecker (z. B. JST-XH/Dupont), Schrumpfschlauch | – | |
 
@@ -28,7 +28,7 @@
 | 2 × Einhell Power X-Change 18 V in Reihe (= 36 V) + 2 Akku-Adapter | Plan dieses Projekts. Alternativ ein 10S-Hoverboard-Akku (36 V). |
 | Sicherung (z. B. 15-20 A) und Hauptschalter in der Plus-Leitung | dringend empfohlen |
 
-⚠️ Beim Abbremsen speisen die Motoren zurück (gemessen: kurz 31,8 V bei 31 V Versorgung). Ein Akku-BMS, das Ladestrom über die Entladeanschlüsse nicht verträgt, kann dabei abschalten. Rückspeisung/Rekuperation ist in diesem Projekt nicht geplant.
+⚠️ Beim Abbremsen speisen die Motoren zurück (gemessen: kurz 31,8 V bei 31 V Versorgung). Ein Akku-BMS, das Ladestrom über die Entladeanschlüsse nicht verträgt, kann dabei abschalten. Rekuperation ist nicht geplant; zum Schutz vor Überspannung ist ein Bremschopper vorgesehen, noch nicht gebaut ([5.5](5-inbetriebnahme.md#55-rückspeisung-beim-bremsen-offen)).
 
 ## Werkzeug
 

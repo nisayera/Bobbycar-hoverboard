@@ -82,7 +82,7 @@ Das alte Master-Slave-Kabel zwischen den Platinen wird nicht mehr gebraucht.
 
 - Motor-Phasen (3 dicke Kabel) und Hall-Stecker (5-polig) wie im Original an die Platinen.
 - Akku-Plus über Sicherung und Hauptschalter an beide Platinen und an den DC-DC-Wandler.
-- Ein/Aus: die Platinen halten sich nach Druck auf den Original-Taster selbst (Selbsthaltung PA3). Für Tests kann J1 mit einem Jumper überbrückt werden – dann sind sie an, solange Spannung anliegt.
+- Ein/Aus: die Platinen halten sich nach Druck auf den Original-Taster selbst (Selbsthaltung PA3). Für Tests kann J1 mit einem Jumper überbrückt werden – dann sind sie an, solange Spannung anliegt. Soll der Motor dabei laufen, braucht es die [J1-Variante der Firmware](2-platinen-flashen.md#28-j1-dauerhaft-gebrückt).
 
 ## SWD-Leitungen zum Flashen (optional)
 

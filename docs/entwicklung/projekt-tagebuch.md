@@ -114,6 +114,11 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Ablauf der Änderungen: Lenkermitte erst +40/+40 mm, dann +50/+50, jetzt **+60 mm vor und +80 mm hoch** über der Stangenspitze; weiche, runde Formen statt Ecken (erst Loft mit Wulst, dann ein durchgehendes gebogenes Rohr mit Abrundung zum Block); Hülsenunterkante gerade senkrecht zur Stange (eine waagerechte, schräg zur Stange liegende Kante würde beim Lenken schleifen) und 5 mm weiter nach unten; Klemmblock um die 15° der Stange gedreht (Schrauben zeigen nach vorne-oben).
 - Lehre: Loft-Formen und Rundungen scheitern in CadQuery oft an der Boolean-Vereinigung. Hilft: Tangentenlängen des Rohrs leicht ändern (hier 34/26 mm); STL auf Wasserdichtigkeit prüfen.
 
+## Ursache gefunden: J1-Brücke (23.12.)
+- Warum die Räder nicht drehten: J1 war dauerhaft gebrückt. Die Firmware wartete auf das Loslassen des Tasters, antwortete dabei über UART, gab den Motor aber nie frei.
+- Lösung: 6 Bytes im fertigen Binary geändert (`tools/patch-j1.py`), über den ESP32 geflasht. Der erste Versuch brach mit "SWD-Fehler (FAULT)" ab, der zweite klappte. Beide Motoren drehen wieder.
+- Offen: Rückspeisung vor dem Akkubetrieb absichern (Bremschopper, ca. 44 V), DC-DC-Wandler für mindestens 60 V, Watchdog beim SWD-Flashen anhalten.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
@@ -121,5 +126,5 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.
 5. Mechanik: Rahmen, Lenkung, mechanische Bremse.
 6. Gehäuse drucken und prüfen (Prüfschablone zuerst), Stecker crimpen, Regler für 36-42 V tauschen.
-7. Räder drehen nicht: Motorkabel-Verlängerung prüfen (siehe Inbetriebnahme, Fehlersuche).
+7. ~~Räder drehen nicht~~ gelöst am 23.12. (J1-Brücke).
 8. Lenkeradapter: Passprobe drucken, Neigung der Stange nachmessen, dann Körper und Frontplatte.
