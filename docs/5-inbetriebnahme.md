@@ -48,6 +48,7 @@ Strom bei freien Rädern: ca. 0,1-1 A. Deutlich mehr deutet auf falsche Hall-/Ph
 | Nur ein Rad dreht | Platine hat dieselbe Nummer wie die andere geflasht bekommen, oder ihr RX hängt nicht an GPIO17 |
 | Motor brummt/ruckelt, hoher Strom | Hall-Stecker oder Phasen falsch, Platine passt nicht zum Layout Gen2.1.4 |
 | Platine startet neu | Netzteil-Strombegrenzung zu knapp oder Spannung unter 20 V |
+| Handy-Seite zeigt Gas, Schalter und Spannung live, Modus "BEREIT", aber kein Rad dreht | Die Gaswerte liest der ESP32 selbst, die Spannung kommt aus der Antwort von Platine #0: Wenn sie stimmt, kommen die Befehle an. Dann liegt es an der Motorseite: Motorkabel prüfen (jede Ader Durchgang, zwischen Phase und Hall keiner), mit dem kurzen Original-Kabel gegenprüfen; auf Piepen (Hall-Fehler), Brummen oder Widerstand am Rad achten; Spannung an den Platinen-Klemmen unter Last messen (Akku-BMS kann abschalten). Immer mit freien Rädern. |
 | Einstellungen wirken nicht | Werden nur im Stillstand übernommen – Gas los, Räder stehen lassen |
 | Leistung plötzlich nur noch ca. 40 % | Wheelie-Kontrolle ein, aber Lagesensor weg (Status "SENSOR WEG") → [Schritt 6](6-wheelie-kontrolle.md#fehlersuche) |
 
