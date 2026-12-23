@@ -103,6 +103,17 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 - Gleiche Regeln wie vorher: nach Start, Fehler, Kalibrieren und Flashen gesperrt; scharf nur bei losgelassenem Gas und ohne Fehler; Sperren geht immer. Doppelton = scharf, ein langer Ton = gesperrt, dreimal kurz = abgelehnt.
 - GPIO33 ist wieder frei.
 
+## Erste Inbetriebnahme am Fahrzeug (14.-17.12.)
+- Alles verkabelt und die Firmware aus dem Repo aufgespielt. Der ESP32 leuchtet rot, wenn die Akkus drin sind; WLAN, Handy-Seite, Gaswert, Vor/Rück und die drei Stufen werden live richtig angezeigt. Die Spannung der Platine #0 folgt dem Netzteil bzw. dem Akku (also antwortet #0 und die Befehle kommen an).
+- **Problem:** Auch scharf geschaltet drehen sich die Räder nicht. Der Summer (aus der Platine ausgelötet und an GPIO32) hat beim ersten Test nicht gepiept. Früher (12.12.) liefen die Motoren.
+- Verdacht: Die Motorkabel (3 Phasen + Hall) wurden um 30 cm verlängert und zum Kabelstamm verklebt (Ader vertauscht, Kurzschluss Phase/Hall, schlechte Lötstelle). Weitere Kandidaten: Akku-BMS schaltet bei Last ab, Platine in Fehlerzustand. Prüfreihenfolge steht in `docs/5-inbetriebnahme.md` (Fehlersuche). Noch nicht geklärt.
+- Zum Summer: Passiver Piezo geht mit dem Rechtecksignal, ein aktiver Summer mit eigener Tonhöhe braucht Gleichspannung (siehe 14.12. "Töne"). Ein Selbsttest beim Einschalten lag auf dem Zweig `gehaeuse-taster`, wurde nicht übernommen, weil `main` inzwischen die Töne über den Summer und die Fahrfreigabe in der Software hat.
+
+## Lenkeradapter (16./17.12.)
+- Das Original-Lenkrad kommt ab; die Lenkstange (Ø10, 40 mm sichtbar, Querloch Ø5 bei 22 mm, ca. 15° nach hinten geneigt) bleibt. Dafür ein 3D-gedruckter Adapter mit Vierschrauben-Klemmung für den Lenker (Mittelstück Ø29). Doku in `8-lenkeradapter.md`, Konstruktion in `cad/lenkeradapter.py`.
+- Ablauf der Änderungen: Lenkermitte erst +40/+40 mm, dann +50/+50, jetzt **+60 mm vor und +80 mm hoch** über der Stangenspitze; weiche, runde Formen statt Ecken (erst Loft mit Wulst, dann ein durchgehendes gebogenes Rohr mit Abrundung zum Block); Hülsenunterkante gerade senkrecht zur Stange (eine waagerechte, schräg zur Stange liegende Kante würde beim Lenken schleifen) und 5 mm weiter nach unten; Klemmblock um die 15° der Stange gedreht (Schrauben zeigen nach vorne-oben).
+- Lehre: Loft-Formen und Rundungen scheitern in CadQuery oft an der Boolean-Vereinigung. Hilft: Tangentenlängen des Rohrs leicht ändern (hier 34/26 mm); STL auf Wasserdichtigkeit prüfen.
+
 ## Nächste Schritte
 1. Hall-Reihenfolge und Strommessung klären (eigene Testfirmware oder weitere AutoDetect-Versuche, Weg A).
 2. Entscheidung Weg A oder B, ggf. Platine kaufen.
@@ -110,3 +121,5 @@ Hold, Button und Led sind erledigt (11.12.). Hall-Pins am 11.12. bestätigt. Off
 4. Erster Test mit festgelegtem Motor am Netzteil, dann Fahrzeug.
 5. Mechanik: Rahmen, Lenkung, mechanische Bremse.
 6. Gehäuse drucken und prüfen (Prüfschablone zuerst), Stecker crimpen, Regler für 36-42 V tauschen.
+7. Räder drehen nicht: Motorkabel-Verlängerung prüfen (siehe Inbetriebnahme, Fehlersuche).
+8. Lenkeradapter: Passprobe drucken, Neigung der Stange nachmessen, dann Körper und Frontplatte.

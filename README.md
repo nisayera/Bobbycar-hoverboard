@@ -34,6 +34,8 @@ Der Reihe nach durcharbeiten:
 4. [ESP32 einrichten](docs/4-esp32-einrichten.md) – Sketch hochladen, WLAN, Handy-Seite
 5. [Inbetriebnahme](docs/5-inbetriebnahme.md) – erster Test, Gasgriff kalibrieren, Motorrichtung, Fehlersuche
 6. [Wheelie-Kontrolle](docs/6-wheelie-kontrolle.md) – optional: Lagesensor anschließen, Wheelie verhindern oder halten
+7. [Gehäuse](docs/7-gehaeuse.md) – 3D-gedruckte Gehäuse für die Platinen und den ESP32
+8. [Lenkeradapter](docs/8-lenkeradapter.md) – 3D-gedruckter Adapter für Lenker am Bobbycar
 
 Ohne Hardware ausprobieren: [ESP32-Simulator](tools/README.md#esp32-simulator) zeigt die Handy-Seite am PC.
 
